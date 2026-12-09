@@ -1,5 +1,12 @@
 import { errorField } from "../flows/convert.ts"
-import { isInsideRoot, joinPath, samePath, validateDirectory, validateName } from "../shared/paths.ts"
+import {
+  isInsideRoot,
+  joinPath,
+  parentPath,
+  samePath,
+  validateDirectory,
+  validateName,
+} from "../shared/paths.ts"
 import { fail, ok, type Result } from "../shared/result.ts"
 
 // The two dialogs' form model: what the fields hold, what the pure validation says, and which
@@ -15,26 +22,30 @@ export type DialogKind = "project" | "convert" | "adopt"
 /** A field of the form, named so an error can be attached to it. */
 export type DialogField = "name" | "location"
 
-/** The state of one dialog form. */
+/** The state of one dialog form. `root`, when known, is the scratch root the target must leave. */
 export interface DialogForm {
   readonly kind: DialogKind
   readonly name: string
   readonly location: string
+  readonly root?: string
 }
 
-/** Values a dialog starts with, such as the suggested name and the saved location. */
+/** Values a dialog starts with, such as the suggested name, the saved location and the root. */
 export interface DialogSeed {
   readonly name?: string
   readonly location?: string
+  readonly root?: string
 }
 
 /** A form for the dialog: everything empty, or the seed's own values. */
 export function initialForm(kind: DialogKind, seed?: DialogSeed): DialogForm {
-  return {
+  const form: DialogForm = {
     kind,
     name: seed?.name ?? "",
     location: seed?.location ?? "",
   }
+  const root = seed?.root
+  return root === undefined || root === "" ? form : { ...form, root }
 }
 
 /** The form with one field replaced; the previous form is left untouched. */
@@ -52,6 +63,8 @@ export function validateForm(form: DialogForm): Result<{ name: string; location:
   if (!name.ok) return carry(name)
   const location = validateDirectory(form.location)
   if (!location.ok) return carry(location)
+  const inside = targetInsideRoot(form)
+  if (inside !== null) return fail(inside, previewPath(form))
   return ok({ name: name.value, location: location.value })
 }
 
@@ -73,7 +86,8 @@ export function fieldError(
     return name.ok ? null : name.code
   }
   const location = validateDirectory(text)
-  return location.ok ? null : location.code
+  if (!location.ok) return location.code
+  return targetInsideRoot(form)
 }
 
 /** The folder the dialog will make: the parent with the name appended, or the parent alone. */
@@ -85,22 +99,67 @@ export function previewPath(form: DialogForm): string {
   return joinPath(location, name)
 }
 
+// The form's target folder checked against the scratch root: the root is one project already
+// (its own .git), so a folder at or under it would not become a project of its own. The target is
+// the final folder (parent + name), not just the parent: with the root's parent chosen and the
+// root's own leaf as the name, the target is the root again.
+function targetInsideRoot(form: DialogForm): string | null {
+  const root = typeof form.root === "string" ? form.root.trim() : ""
+  if (root === "") return null
+  const location = validateDirectory(form.location)
+  if (!location.ok) return null
+  const name = validateName(form.name)
+  const target: string = name.ok ? joinPath(location.value, name.value) : location.value
+  return samePath(root, target) || isInsideRoot(root, target) ? "convert.sameFolder" : null
+}
+
 /**
- * A saved parent folder for a project dialog, or "" when it cannot hold one. A path at or under
- * the scratch root is dropped exactly like an unset value: the root is already one project (its
- * own .git), so a folder there would not become a project of its own. The dialog never pre-fills
- * a destination the flow is going to refuse.
+ * The parent folder a project dialog should open on. A saved path at or under the scratch root is
+ * dropped exactly like an unset or invalid value: the root is already one project (its own .git),
+ * so a folder there would not become a project of its own. The root's own parent is then proposed
+ * (it exists whenever the root does); only a root with no parent (a drive or share root) leaves the
+ * field empty. The dialog never pre-fills a destination the flow is going to refuse.
  */
 export function usableProjectLocation(
   saved: string | null | undefined,
   root: string | null | undefined,
 ): string {
   const text = typeof saved === "string" ? saved.trim() : ""
-  if (text === "") return ""
   const base = typeof root === "string" ? root.trim() : ""
-  if (base === "") return text
-  if (samePath(base, text) || isInsideRoot(base, text)) return ""
-  return text
+  const usable: boolean =
+    text !== "" &&
+    validateDirectory(text).ok &&
+    (base === "" || (!samePath(base, text) && !isInsideRoot(base, text)))
+  if (usable) return text
+  if (base === "" || !validateDirectory(base).ok) return ""
+  const parent: string = parentPath(base)
+  if (parent === "" || samePath(base, parent) || isInsideRoot(base, parent)) return ""
+  return parent
+}
+
+/** What a project dialog opens with: the parent folder to show and the root to validate against. */
+export interface ProjectSeed {
+  readonly location: string
+  readonly root: string
+}
+
+/**
+ * The seed of a project dialog, named folder included. It starts from {@link
+ * usableProjectLocation} and backs off to an empty field when that parent plus `name` would still
+ * land at or inside the root (the root's parent plus the root's own leaf is the root): the dialog
+ * must open without an error, and only a choice the user makes may be flagged.
+ */
+export function projectDialogSeed(
+  saved: string | null | undefined,
+  root: string | null | undefined,
+  name: string,
+): ProjectSeed {
+  const base = typeof root === "string" ? root.trim() : ""
+  const location = usableProjectLocation(saved, base)
+  if (location === "" || base === "") return { location, root: base }
+  const target: string = joinPath(location, name)
+  if (samePath(base, target) || isInsideRoot(base, target)) return { location: "", root: base }
+  return { location, root: base }
 }
 
 /**

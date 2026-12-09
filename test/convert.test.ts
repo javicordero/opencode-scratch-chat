@@ -346,6 +346,7 @@ test("errorField flags only the field the error is about", () => {
   assert.strictEqual(errorField("target.exists"), "name")
   assert.strictEqual(errorField("path.notAbsolute"), "location")
   assert.strictEqual(errorField("path.notWritable"), "location")
+  assert.strictEqual(errorField("convert.sameFolder"), "location")
   assert.strictEqual(errorField("move.failed"), null)
   assert.strictEqual(errorField("copy.partial"), null)
   assert.strictEqual(errorField(undefined), null)

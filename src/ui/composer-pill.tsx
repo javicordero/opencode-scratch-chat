@@ -38,7 +38,11 @@ export function registerComposerPill<D>(
   // The convert dialog reads the routed session where it opens, so the pill only opens it.
   function convert(): void {
     try {
-      openConvertDialog(ctx, { convert: deps.convert, sessions: deps.bridge.sessions })
+      openConvertDialog(ctx, {
+        convert: deps.convert,
+        sessions: deps.bridge.sessions,
+        settings: deps.settings,
+      })
     } catch {
       failed(ctx.t("pill.convert"), "unknown")
     }

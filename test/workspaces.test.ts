@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createWorkspaces, type Bookkeeping } from "../src/flows/workspaces.ts"
-import { isInsideRoot, joinPath, workspaceName } from "../src/shared/paths.ts"
+import { isInsideRoot, joinPath, parentPath, workspaceName } from "../src/shared/paths.ts"
 import { fail, ok, type Result } from "../src/shared/result.ts"
 import type {
   ClientPorts,
@@ -505,25 +505,54 @@ test("adopt: a location creates the final folder, moves the session and verifies
   assert.deepStrictEqual(fsState.removed, [], "a successful move must never be rolled back")
 })
 
-test("adopt: a location at or inside the root is rejected before mkdir or move", async () => {
-  // The located path is what the UI presents as "Convert to project": inside the root it would
-  // stay in the root's project, so it is refused before touching the disk or the session.
-  const inside = joinPath(ROOT, "sub")
+test("adopt: Folder is the container, so Desktop + app1 makes Desktop\\app1", async () => {
+  const desktop = joinPath(BASE, "Desktop")
+  const final = joinPath(desktop, "app1")
   const { workspaces, fsState, sdkState } = make({
     root: ROOT,
     rows: [session({ directory: ROOT })],
     fsState: {
-      existing: new Set([ROOT, joinPath(ROOT, ".git"), inside]),
-      dirs: new Set([ROOT, inside]),
+      existing: new Set([ROOT, joinPath(ROOT, ".git"), desktop]),
+      dirs: new Set([ROOT, desktop]),
+    },
+  })
+
+  const adopted = await workspaces.adopt({ name: "app1", location: desktop })
+  assert.ok(adopted.ok, "expected ok, got " + JSON.stringify(adopted))
+  if (!adopted.ok) return
+  assert.strictEqual(adopted.value.directory, final)
+  assert.ok(fsState.mkdirs.includes(final), "the final folder was not created")
+  assert.deepStrictEqual(sdkState.moved, [{ id: "s1", directory: final }])
+})
+
+test("adopt: a location at or inside the root is rejected before mkdir or move", async () => {
+  // Folder is the container and the final folder is Folder + name: inside the root it would stay
+  // in the root's project, so it is refused before touching the disk or the session.
+  const inside = joinPath(ROOT, "sub")
+  const parent = parentPath(ROOT)
+  const { workspaces, fsState, sdkState } = make({
+    root: ROOT,
+    rows: [session({ directory: ROOT })],
+    fsState: {
+      existing: new Set([ROOT, joinPath(ROOT, ".git"), inside, parent]),
+      dirs: new Set([ROOT, inside, parent]),
     },
   })
 
   expectCode(await workspaces.adopt({ name: "x", location: ROOT }), "convert.sameFolder")
   expectCode(await workspaces.adopt({ name: "x", location: inside }), "convert.sameFolder")
+  // Folder outside the root, but the name rebuilds the root itself.
+  const rootLeaf = ROOT.split(/[\\/]+/).filter((part) => part !== "").pop() as string
+  expectCode(await workspaces.adopt({ name: rootLeaf, location: parent }), "convert.sameFolder")
 
   assert.deepStrictEqual(sdkState.moved, [], "the session was moved")
   assert.strictEqual(fsState.mkdirs.includes(joinPath(ROOT, "x")), false, "a folder was made")
   assert.strictEqual(fsState.mkdirs.includes(joinPath(inside, "x")), false, "a folder was made")
+  assert.deepStrictEqual(
+    fsState.mkdirs.filter((path) => path !== ROOT),
+    [],
+    "a folder was made",
+  )
 })
 
 test("adopt: a location that does not exist is path.missing and moves nothing", async () => {

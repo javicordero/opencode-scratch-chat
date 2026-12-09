@@ -117,7 +117,11 @@ export function registerCommands<D>(ctx: SetupContext<D>, deps: CommandDeps): vo
         return
       }
       try {
-        openConvertDialog(ctx, { convert: deps.convert, sessions: deps.bridge.sessions })
+        openConvertDialog(ctx, {
+          convert: deps.convert,
+          sessions: deps.bridge.sessions,
+          settings: deps.settings,
+        })
       } catch {
         failed(ctx.t("command.convert.title"), "unknown")
       }

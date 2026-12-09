@@ -36,10 +36,17 @@ Source code and issues: [javicordero/opencode-scratch-chat](https://github.com/j
 
 Video coming soon: `docs/assets/demo.mp4`.
 
-![Rune sidebar from the OpenCode Rune fork](docs/assets/rune-sidebar.png)
+![Current Scratch Chat UI: New scratch chat, New project and Convert to project](docs/assets/ui-overview.png)
 
-Screenshot from the OpenCode Rune fork implementation: with the fork the native UI can be modified
-(something a plugin cannot do). It shows how it looks in Rune, not the current plugin state.
+The current plugin UI, with **New scratch chat**, **New project** and the **Convert to project**
+button annotated.
+
+## How it would look in OpenCode Rune
+
+![Rune sidebar in the OpenCode Rune fork](docs/assets/rune-sidebar.png)
+
+This is ONLY a proof of how it would look in the OpenCode Rune fork: the fork lets you edit the
+native UI, which goes further than a plugin. It does NOT represent the current plugin.
 
 ## Actions and shortcuts
 

@@ -11,8 +11,8 @@ import {
   fieldError,
   initialForm,
   previewPath,
+  projectDialogSeed,
   splitFolderPath,
-  usableProjectLocation,
   validateForm,
   type DialogField,
   type DialogForm,
@@ -221,9 +221,11 @@ export function openConvertDialog(ctx: DialogContext, deps: ConvertDialogDeps): 
   const sessionId = session.id
   // Read-only: the folder the chat lives in now. The dialog never edits it.
   const from = session.directory
+  const name = suggestedName(session, from)
+  const seed = projectSeed(deps.settings, name)
 
   const [form, setForm] = createSignal<DialogForm>(
-    initialForm("convert", { name: suggestedName(session, from), location: projectLocation(deps.settings) }),
+    initialForm("convert", { name, location: seed.location, root: seed.root }),
   )
   const [code, setCode] = createSignal<string | null>(null)
   const [busy, setBusy] = createSignal(false)
@@ -371,13 +373,14 @@ export function openAdoptDialog(ctx: DialogContext, deps: AdoptDialogDeps): void
   const session = deps.sessions.current()
   if (!session) return
 
+  const name = suggestedName(session, session.directory)
+  // The saved parent wins only when it can hold a project: a path at or under the scratch root
+  // is dropped (the root's parent is proposed instead), so the dialog never opens on the move
+  // that creates nothing.
+  const seed = projectSeed(deps.settings, name)
+
   const [form, setForm] = createSignal<DialogForm>(
-    initialForm("adopt", {
-      name: suggestedName(session, session.directory),
-      // The saved parent wins only when it can hold a project: a path at or under the scratch
-      // root is dropped, so the dialog never opens on the move that creates nothing.
-      location: projectLocation(deps.settings),
-    }),
+    initialForm("adopt", { name, location: seed.location, root: seed.root }),
   )
   const [code, setCode] = createSignal<string | null>(null)
   const [busy, setBusy] = createSignal(false)
@@ -557,15 +560,19 @@ function errorText(ctx: Context, code: string | null): string {
   return text === key ? ctx.t("error.unknown") : text
 }
 
-// The saved parent folder for a project dialog, or "" when the port has none, refuses to
-// answer, or the saved path sits at or under the scratch root (see usableProjectLocation).
-function projectLocation(port: SettingsPort | undefined): string {
-  if (!port) return ""
+// The parent folder and root a project dialog opens on, or empty strings when the port has none
+// or refuses to answer. The root is carried into the form so the final folder (parent + name) is
+// validated too, not just the parent (see projectDialogSeed).
+function projectSeed(
+  port: SettingsPort | undefined,
+  name: string,
+): { location: string; root: string } {
+  if (!port) return { location: "", root: "" }
   try {
     const settings = port.settings()
-    return usableProjectLocation(settings.location, settings.root)
+    return projectDialogSeed(settings.location, settings.root, name)
   } catch {
-    return ""
+    return { location: "", root: "" }
   }
 }
 

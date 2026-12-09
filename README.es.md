@@ -36,11 +36,17 @@ Código y problemas: [javicordero/opencode-scratch-chat](https://github.com/javi
 
 Vídeo próximamente: `docs/assets/demo.mp4`.
 
-![Barra lateral de Rune, del fork OpenCode Rune](docs/assets/rune-sidebar.png)
+![Interfaz actual de Scratch Chat: Nuevo chat scratch, Nuevo proyecto y Convertir en proyecto](docs/assets/ui-overview.png)
 
-Captura de la implementación para el fork OpenCode Rune: con el fork se puede modificar la interfaz
-nativa (algo que un plugin no puede hacer). Muestra cómo queda en Rune, no el estado actual del
-plugin.
+La interfaz actual del plugin, con **Nuevo chat scratch**, **Nuevo proyecto** y el botón
+**Convertir en proyecto** anotados.
+
+## Cómo se vería en OpenCode Rune
+
+![Barra lateral de Rune en el fork OpenCode Rune](docs/assets/rune-sidebar.png)
+
+Esto es solo una prueba de cómo se vería en el fork OpenCode Rune: con el fork se puede editar la UI
+nativa, más de lo que permite un plugin. NO representa el plugin actual.
 
 ## Acciones y atajos
 

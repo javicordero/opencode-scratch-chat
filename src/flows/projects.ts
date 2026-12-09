@@ -1,4 +1,11 @@
-import { joinPath, samePath, validateDirectory, validateName } from "../shared/paths.ts"
+import {
+  isInsideRoot,
+  joinPath,
+  parentPath,
+  samePath,
+  validateDirectory,
+  validateName,
+} from "../shared/paths.ts"
 import { fail, ok, type Result } from "../shared/result.ts"
 import type {
   ClientPorts,
@@ -79,18 +86,34 @@ export function createProjects(deps: ProjectsDeps): Projects {
     }
   }
 
-  // Suggested destination for new projects: the configured root when it is usable, else the
-  // saved choice, else a default under LOCALAPPDATA. The default is never persisted; only the
-  // settings page writes `root` (and, in older data, `location`).
+  // Suggested destination for new projects. The scratch root is never suggested: it is one project
+  // already, so a project made at or under it would not be a project of its own. The saved choice
+  // wins when it is a real folder outside the root, then the root's parent, then a default under
+  // LOCALAPPDATA (dropped too if it happens to sit inside the root). The default is never
+  // persisted; only the settings page writes `root` (and, in older data, `location`).
   async function defaultLocation(): Promise<string | null> {
     const current = safeSettings()
-    const root = await usableRoot(current.root)
-    if (root) return root
-    const saved: string | null | undefined = current.location
-    if (saved) return saved
+    const rootText: string = typeof current.root === "string" ? current.root.trim() : ""
+    const saved: string = typeof current.location === "string" ? current.location.trim() : ""
+    if (
+      saved !== "" &&
+      validateDirectory(saved).ok &&
+      (rootText === "" || (!samePath(rootText, saved) && !isInsideRoot(rootText, saved)))
+    ) {
+      return saved
+    }
+    const root = await usableRoot(rootText)
+    if (root) {
+      const parent: string = parentPath(root)
+      if (parent !== "") return parent
+    }
     const base: string = await fs.localAppData()
     if (!base) return null
-    return joinPath(base, DEFAULT_PARENT)
+    const fallback: string = joinPath(base, DEFAULT_PARENT)
+    if (rootText !== "" && (samePath(rootText, fallback) || isInsideRoot(rootText, fallback))) {
+      return null
+    }
+    return fallback
   }
 
   // The built-in default parent is created on demand: the dialog cannot enable its confirm while

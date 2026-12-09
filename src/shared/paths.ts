@@ -127,6 +127,35 @@ export function samePath(a: unknown, b: unknown): boolean {
   return true
 }
 
+/**
+ * The folder that contains `path`, or "" when there is none (a drive root, a UNC share root, an
+ * empty path). The separators written in `path` are kept, so a Windows path stays Windows.
+ */
+export function parentPath(path: unknown): string {
+  if (!isPathText(path)) return ""
+  const body = String(path).trim().replace(/[\\/]+$/, "")
+  if (body === "") return ""
+  const segments: string[] = body.replace(/\\/g, "/").split("/").filter((part) => part !== "")
+  const drive: boolean = /^[a-z]:$/i.test(segments[0] ?? "")
+  const unc: boolean = isTwoSlash(body)
+  const rootCount: number = drive ? 1 : unc ? 2 : 0
+  if (segments.length <= rootCount) return ""
+
+  const parent: string[] = segments.slice(0, -1)
+  const sep: string = body.indexOf("\\") >= 0 || body.indexOf("/") < 0 ? "\\" : "/"
+  if (drive) {
+    const rest: string = parent.slice(1).join(sep)
+    return rest === "" ? (parent[0] as string) + sep : (parent[0] as string) + sep + rest
+  }
+  if (unc) {
+    const lead: string = sep === "/" ? "//" : "\\\\"
+    const share: string = lead + parent[0] + sep + parent[1]
+    const rest: string = parent.slice(2).join(sep)
+    return rest === "" ? share : share + sep + rest
+  }
+  return parent.join(sep)
+}
+
 export function joinPath(dir: unknown, name: unknown): string {
   const base: string = dir === null || dir === undefined ? "" : String(dir)
   const leaf: string = name === null || name === undefined ? "" : String(name)

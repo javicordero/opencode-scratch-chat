@@ -128,6 +128,6 @@ export function createConvert(deps: ConvertDeps): Convert {
 export function errorField(code: string | null | undefined): "name" | "location" | null {
   if (typeof code !== "string" || code === "") return null
   if (code === "target.exists" || code.indexOf("name.") === 0) return "name"
-  if (code.indexOf("path.") === 0) return "location"
+  if (code === "convert.sameFolder" || code.indexOf("path.") === 0) return "location"
   return null
 }

@@ -1,11 +1,13 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { isInsideRoot } from "../src/shared/paths.ts"
 import {
   applyField,
   errorField,
   fieldError,
   initialForm,
   previewPath,
+  projectDialogSeed,
   splitFolderPath,
   usableProjectLocation,
   validateForm,
@@ -28,6 +30,18 @@ test("initialForm starts empty, and carries the seed it is given", () => {
   assert.deepEqual(initialForm("convert", { name: "chat-1", location: LOCATION }), {
     kind: "convert",
     name: "chat-1",
+    location: LOCATION,
+  })
+  assert.deepEqual(initialForm("convert", { name: "chat-1", location: LOCATION, root: "C:\\Root" }), {
+    kind: "convert",
+    name: "chat-1",
+    location: LOCATION,
+    root: "C:\\Root",
+  })
+  // An empty root is no root: the form stays the plain shape.
+  assert.deepEqual(initialForm("convert", { location: LOCATION, root: "" }), {
+    kind: "convert",
+    name: "",
     location: LOCATION,
   })
 })
@@ -112,6 +126,7 @@ test("fieldError paints only the field the code names", () => {
   assert.equal(fieldError(valid, "name", "path.notWritable"), null)
   assert.equal(fieldError(valid, "location", "path.notWritable"), "path.notWritable")
   assert.equal(fieldError(valid, "location", "name.exists"), null)
+  assert.equal(fieldError(valid, "location", "convert.sameFolder"), "convert.sameFolder")
 })
 
 test("fieldError shows a typed field's own validation, but never an empty one", () => {
@@ -160,18 +175,60 @@ test("previewPath joins the parent and the name, and shows the parent alone othe
   assert.equal(previewPath(form("  app  ", "C:\\Work\\")), "C:\\Work\\app")
 })
 
+const ROOT = "C:\\Users\\someone\\Downloads"
+
 test("usableProjectLocation never pre-fills the scratch root or a folder inside it", () => {
-  const root = "C:\\Scratch Chat"
-  // The root and its children would stay in the Scratch Chats project: dropped like an empty value.
-  assert.equal(usableProjectLocation(root, root), "")
-  assert.equal(usableProjectLocation(root + "\\2026-12-09-chat", root), "")
-  assert.equal(usableProjectLocation("c:\\scratch chat\\chat", root), "", "case is folded")
+  // The root and its children would stay in the Scratch Chats project: the root's parent is used.
+  assert.equal(usableProjectLocation(ROOT, ROOT), "C:\\Users\\someone")
+  assert.equal(usableProjectLocation(ROOT + "\\2026-12-09-chat", ROOT), "C:\\Users\\someone")
+  assert.equal(usableProjectLocation("c:\\users\\someone\\downloads\\chat", ROOT), "C:\\Users\\someone", "case is folded")
   // A real project parent, or no root to compare against, passes through.
-  assert.equal(usableProjectLocation("C:\\Projects", root), "C:\\Projects")
+  assert.equal(usableProjectLocation("C:\\Projects", ROOT), "C:\\Projects")
   assert.equal(usableProjectLocation("C:\\Projects", null), "C:\\Projects")
-  assert.equal(usableProjectLocation("  C:\\Projects  ", root), "C:\\Projects")
-  // Nothing saved stays nothing.
-  assert.equal(usableProjectLocation(null, root), "")
-  assert.equal(usableProjectLocation("", root), "")
-  assert.equal(usableProjectLocation("   ", root), "")
+  assert.equal(usableProjectLocation("  C:\\Projects  ", ROOT), "C:\\Projects")
+  // Nothing saved (or nothing valid) falls back to the root's parent, never the root.
+  assert.equal(usableProjectLocation(null, ROOT), "C:\\Users\\someone")
+  assert.equal(usableProjectLocation("", ROOT), "C:\\Users\\someone")
+  assert.equal(usableProjectLocation("   ", ROOT), "C:\\Users\\someone")
+  assert.equal(usableProjectLocation("relative", ROOT), "C:\\Users\\someone")
+  // A root with no parent (a drive) or not absolute can only leave the field empty.
+  assert.equal(usableProjectLocation("C:\\temp", "C:\\"), "")
+  assert.equal(usableProjectLocation(null, "Downloads"), "")
+  assert.equal(usableProjectLocation(null, null), "")
+})
+
+test("projectDialogSeed never opens on the root, even when the name is the root's leaf", () => {
+  assert.deepEqual(projectDialogSeed(null, ROOT, "app1"), {
+    location: "C:\\Users\\someone",
+    root: ROOT,
+  })
+  // The root's parent plus the root's own leaf rebuilds the root: the field opens empty instead.
+  assert.deepEqual(projectDialogSeed(null, ROOT, "Downloads"), { location: "", root: ROOT })
+  // A saved Desktop is kept: the named folder lands outside the root.
+  assert.deepEqual(projectDialogSeed("C:\\Users\\someone\\Desktop", ROOT, "app1"), {
+    location: "C:\\Users\\someone\\Desktop",
+    root: ROOT,
+  })
+})
+
+test("a convert dialog opens clean and flags a final folder at or inside the root", () => {
+  const seed = projectDialogSeed(null, ROOT, "app1")
+  const opened = initialForm("convert", { name: "app1", location: seed.location, root: seed.root })
+  assert.equal(isInsideRoot(ROOT, opened.location), false)
+  assert.equal(fieldError(opened, "location", null), null)
+  assert.equal(validateForm(opened).ok, true)
+
+  // The parent is the root: the final folder is inside it.
+  const atRoot = applyField(opened, "location", ROOT)
+  assert.equal(fieldError(atRoot, "location", null), "convert.sameFolder")
+  assert.equal(validateForm(atRoot).ok, false)
+
+  // The parent is outside, but the name rebuilds the root itself.
+  const rebuildsRoot = applyField(
+    applyField(opened, "location", "C:\\Users\\someone"),
+    "name",
+    "Downloads",
+  )
+  assert.equal(fieldError(rebuildsRoot, "location", null), "convert.sameFolder")
+  assert.equal(validateForm(rebuildsRoot).ok, false)
 })

@@ -4,6 +4,7 @@ import {
   RESERVED_WORDS,
   isInsideRoot,
   joinPath,
+  parentPath,
   samePath,
   slugify,
   validateDirectory,
@@ -199,6 +200,24 @@ test("samePath: UNC paths compare by segments", () => {
   assert.strictEqual(samePath("\\\\server\\share", "//server/share"), true)
   assert.strictEqual(samePath("\\\\server\\share\\", "\\\\server\\share"), true)
   assert.strictEqual(samePath("\\\\server\\share", "\\\\server\\other"), false)
+})
+
+// --- parentPath ------------------------------------------------------------
+
+test("parentPath: the containing folder, keeping the separators written", () => {
+  assert.strictEqual(parentPath("C:\\Users\\me\\Downloads"), "C:\\Users\\me")
+  assert.strictEqual(parentPath("C:\\Users\\me\\Downloads\\"), "C:\\Users\\me")
+  assert.strictEqual(parentPath("C:/Users/me/Downloads"), "C:/Users/me")
+  assert.strictEqual(parentPath("C:\\Users"), "C:\\")
+})
+
+test("parentPath: a root has no parent", () => {
+  assert.strictEqual(parentPath("C:\\"), "")
+  assert.strictEqual(parentPath("C:"), "")
+  assert.strictEqual(parentPath("\\\\server\\share"), "")
+  assert.strictEqual(parentPath("\\\\server\\share\\team"), "\\\\server\\share")
+  assert.strictEqual(parentPath(""), "")
+  assert.strictEqual(parentPath(null), "")
 })
 
 // --- joinPath --------------------------------------------------------------

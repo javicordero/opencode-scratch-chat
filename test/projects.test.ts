@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createProjects } from "../src/flows/projects.ts"
 import { fail, ok, type Result } from "../src/shared/result.ts"
-import { joinPath } from "../src/shared/paths.ts"
+import { joinPath, parentPath } from "../src/shared/paths.ts"
 import type {
   ClientPorts,
   DraftPort,
@@ -173,11 +173,26 @@ test("defaultLocation: the saved choice wins, else a default under localAppData"
   assert.strictEqual(await noBase.projects.defaultLocation(), null)
 })
 
-test("defaultLocation: a usable root wins over the saved choice", async () => {
+test("defaultLocation: a saved choice outside the root wins over the root", async () => {
   const root = joinPath(BASE, "Downloads")
   const saved = joinPath(BASE, "Elsewhere Projects")
   const withRoot = make({ root, location: saved, fsState: { existing: new Set([root]) } })
-  assert.strictEqual(await withRoot.projects.defaultLocation(), root)
+  assert.strictEqual(await withRoot.projects.defaultLocation(), saved)
+})
+
+test("defaultLocation: never the root or a folder inside it", async () => {
+  const root = joinPath(BASE, "Downloads")
+  const state = { existing: new Set([root]) }
+
+  // No saved choice: the root's parent is proposed, never the root itself.
+  const noSaved = make({ root, fsState: state })
+  assert.strictEqual(await noSaved.projects.defaultLocation(), parentPath(root))
+
+  // A saved choice at or inside the root is replaced by the same parent.
+  const atRoot = make({ root, location: root, fsState: state })
+  assert.strictEqual(await atRoot.projects.defaultLocation(), parentPath(root))
+  const inside = make({ root, location: joinPath(root, "chat"), fsState: state })
+  assert.strictEqual(await inside.projects.defaultLocation(), parentPath(root))
 })
 
 test("defaultLocation: a missing, unreadable, file or invalid root falls back", async () => {
