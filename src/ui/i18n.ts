@@ -1,6 +1,7 @@
 // Every string the plugin shows, English and Spanish, inline in the bundle as the GUI SDK's
 // `i18n` catalog requires: no locale files are loaded at runtime. Keys are flat and dotted, grouped
-// by area (`command.*`, `dialog.*`, `settings.*`, `slot.*`, `toast.*`, `common.*`, `error.*`).
+// by area (`command.*`, `surface.*`, `dialog.*`, `settings.*`, `session.*`, `pill.*`,
+// `slot.*`, `toast.*`, `common.*`, `error.*`).
 // Rune's keys are kept verbatim where the concept survives the port; `errors.<code>` became
 // `error.<code>` so the whole catalog follows one prefix convention, one key per Result code.
 // Plural keys follow the SDK: `<base>.one`/`<base>.other` read by `ctx.plural`.
@@ -18,10 +19,13 @@ export const en = {
   "command.convert.description": "Copy this scratch chat into a project folder of its own.",
   "command.settings.title": "Scratch Chat Settings",
   "command.settings.description": "The root folder, the defaults and the shortcut.",
-  "command.adopt.title": "Adopt into workspace…",
-  "command.adopt.description": "Move this root conversation into a folder of its own under Scratch Chats.",
+  "command.adopt.title": "Convert to project…",
+  "command.adopt.description": "Move this root conversation into a project folder of its own under Scratch Chats.",
   "command.delete.title": "Delete conversation…",
   "command.delete.description": "Delete this scratch conversation and its folder.",
+
+  "surface.newSession": "New scratch session",
+  "surface.newProject": "New project",
 
   "dialog.project.title": "Start New Project",
   "dialog.project.name": "Name",
@@ -44,6 +48,12 @@ export const en = {
   "dialog.convert.confirm": "Convert",
   "dialog.convert.cancel": "Cancel",
 
+  "dialog.adopt.title": "Convert to project…",
+  "dialog.adopt.name": "Project name",
+  "dialog.adopt.folder": "Folder",
+  "dialog.adopt.location": "Location",
+  "dialog.adopt.confirm": "Convert",
+
   "dialog.delete.title": "Delete this scratch chat?",
   "dialog.delete.body": "The conversation and its folder are deleted. This cannot be undone.",
 
@@ -52,10 +62,9 @@ export const en = {
   "settings.root": "Root folder",
   "settings.root.default": "Default: {{path}}",
   "settings.root.unset": "Not set yet; the root folder is created on first use.",
-  "settings.change": "Change",
   "settings.reveal": "Show",
-  "settings.showActions": "Show conversation actions",
-  "settings.showActions.description": "Offer Adopt and Delete in the palette for the current conversation.",
+  "settings.initGit": "Initialize Git in new projects",
+  "settings.initGit.description": "Runs git init when a new project folder is created.",
   "settings.shortcut": "New scratch session shortcut",
   "settings.shortcut.description": "Change it in Settings > Shortcuts.",
   "settings.shortcut.unbound": "No shortcut bound",
@@ -64,7 +73,10 @@ export const en = {
   "home.rootPending": "The root folder is created on first use.",
 
   "session.convert": "Convert to Project…",
-  "session.adopt": "Adopt into workspace…",
+  "session.adopt": "Convert to project…",
+
+  "pill.convert": "Convert",
+  "pill.adopt": "Convert to project…",
 
   "slot.panel.title": "Scratch Chats",
   "slot.panel.empty": "No scratch chats yet.",
@@ -96,14 +108,20 @@ export const en = {
   "error.target.exists": "That folder already exists. Convert will not overwrite it; choose another name.",
   "error.path.empty": "Choose a folder.",
   "error.path.notAbsolute": "Enter a full path.",
+  "error.path.missing": "That folder does not exist.",
+  "error.path.notDirectory": "That path is not a folder.",
   "error.path.exists": "That path already exists.",
   "error.path.notWritable": "That folder cannot be written to.",
+  "error.path.notWritable.withPath": "Cannot write to {{path}}: check permissions or change the root folder in Settings.",
   "error.path.illegal": "The path contains characters a command line would reinterpret.",
   "error.root.unavailable": "The root folder is unavailable.",
   "error.git.missing": "Git is not installed.",
   "error.git.failed": "Git could not start a repository.",
   "error.server.unavailable": "No server is connected, so a scratch chat cannot be opened.",
+  "error.location.failed": "The project could not be opened.",
   "error.session.notFound": "That conversation no longer exists.",
+  "error.session.failed": "The conversation could not be read.",
+  "error.session.move.failed": "The server refused to move the conversation.",
   "error.session.busy": "The conversation is working. Try again when it finishes.",
   "error.session.duplicate": "That session already exists.",
   "error.copy.failed": "The folder could not be copied.",
@@ -117,6 +135,7 @@ export const en = {
   "error.convert.unavailable": "Converting needs the desktop app; a browser window has no file access.",
   "error.http.error": "The server refused the request.",
   "error.network.error": "The app could not reach its server.",
+  "error.ipc.unavailable": "File access is unavailable. Restart the app and try again.",
   "error.unknown": "Something went wrong. Try again.",
 } as const
 
@@ -131,6 +150,25 @@ export type Catalog = { readonly [K in keyof typeof en]: string }
 export type MessageKey = keyof Catalog
 
 /**
+ * What a translate call accepts: the catalog key and its placeholders.
+ */
+export type Translate = (key: string, params?: Record<string, string | number | boolean>) => string
+
+/**
+ * The description of a failed flow call: the catalog's message for the Result code, with the
+ * Result's detail when there is one (usually the path that failed). An unwritable path names the
+ * path and points at Settings, where the root can be changed; other codes keep the detail in
+ * parentheses so nothing the flow knew is hidden.
+ */
+export function failureMessage(t: Translate, code: string, detail?: string): string {
+  if (code === "path.notWritable" && detail) {
+    return t("error.path.notWritable.withPath", { path: detail })
+  }
+  const message: string = t("error." + code)
+  return detail ? message + " (" + detail + ")" : message
+}
+
+/**
  * The Spanish copy, key for key with {@link en}.
  */
 export const es: Catalog = {
@@ -143,10 +181,13 @@ export const es: Catalog = {
   "command.convert.description": "Copia este chat de pruebas a una carpeta de proyecto propia.",
   "command.settings.title": "Ajustes de Scratch Chat",
   "command.settings.description": "La carpeta raíz, los valores por defecto y el atajo.",
-  "command.adopt.title": "Adoptar en workspace…",
-  "command.adopt.description": "Mueve esta conversación de la raíz a una carpeta propia dentro de Scratch Chats.",
+  "command.adopt.title": "Convertir en proyecto…",
+  "command.adopt.description": "Mueve esta conversación de la raíz a una carpeta de proyecto propia dentro de Scratch Chats.",
   "command.delete.title": "Eliminar conversación…",
   "command.delete.description": "Elimina esta conversación de pruebas y su carpeta.",
+
+  "surface.newSession": "Nueva sesión scratch",
+  "surface.newProject": "Nuevo proyecto",
 
   "dialog.project.title": "Nuevo proyecto",
   "dialog.project.name": "Nombre",
@@ -169,6 +210,12 @@ export const es: Catalog = {
   "dialog.convert.confirm": "Convertir",
   "dialog.convert.cancel": "Cancelar",
 
+  "dialog.adopt.title": "Convertir en proyecto…",
+  "dialog.adopt.name": "Nombre del proyecto",
+  "dialog.adopt.folder": "Carpeta",
+  "dialog.adopt.location": "Ubicación",
+  "dialog.adopt.confirm": "Convertir",
+
   "dialog.delete.title": "¿Eliminar este chat de pruebas?",
   "dialog.delete.body": "Se eliminan la conversación y su carpeta. No se puede deshacer.",
 
@@ -177,10 +224,9 @@ export const es: Catalog = {
   "settings.root": "Carpeta raíz",
   "settings.root.default": "Por defecto: {{path}}",
   "settings.root.unset": "Sin definir todavía; la carpeta raíz se crea al primer uso.",
-  "settings.change": "Cambiar",
   "settings.reveal": "Mostrar",
-  "settings.showActions": "Mostrar acciones de conversación",
-  "settings.showActions.description": "Ofrece Adoptar y Eliminar en la paleta para la conversación actual.",
+  "settings.initGit": "Inicializar Git en proyectos nuevos",
+  "settings.initGit.description": "Ejecuta git init al crear la carpeta de un proyecto nuevo.",
   "settings.shortcut": "Atajo de nueva sesión scratch",
   "settings.shortcut.description": "Cámbialo en Ajustes › Atajos.",
   "settings.shortcut.unbound": "Sin atajo asignado",
@@ -189,7 +235,10 @@ export const es: Catalog = {
   "home.rootPending": "La carpeta raíz se crea al primer uso.",
 
   "session.convert": "Convertir en proyecto…",
-  "session.adopt": "Adoptar en workspace…",
+  "session.adopt": "Convertir en proyecto…",
+
+  "pill.convert": "Convertir",
+  "pill.adopt": "Convertir en proyecto…",
 
   "slot.panel.title": "Scratch Chats",
   "slot.panel.empty": "Todavía no hay chats de pruebas.",
@@ -221,14 +270,20 @@ export const es: Catalog = {
   "error.target.exists": "Esa carpeta ya existe. Convertir no la sobrescribe: elige otro nombre.",
   "error.path.empty": "Elige una carpeta.",
   "error.path.notAbsolute": "Escribe una ruta completa.",
+  "error.path.missing": "Esa carpeta no existe.",
+  "error.path.notDirectory": "Esa ruta no es una carpeta.",
   "error.path.exists": "Esa ruta ya existe.",
   "error.path.notWritable": "No se puede escribir en esa carpeta.",
+  "error.path.notWritable.withPath": "No se puede escribir en {{path}}: comprueba los permisos o cambia la carpeta raíz en Ajustes.",
   "error.path.illegal": "La ruta contiene caracteres que una línea de comandos reinterpretaría.",
   "error.root.unavailable": "La carpeta raíz no está disponible.",
   "error.git.missing": "Git no está instalado.",
   "error.git.failed": "Git no pudo iniciar un repositorio.",
   "error.server.unavailable": "No hay ningún servidor conectado, así que no se puede abrir un chat de pruebas.",
+  "error.location.failed": "No se pudo abrir el proyecto.",
   "error.session.notFound": "Esa conversación ya no existe.",
+  "error.session.failed": "No se pudo leer la conversación.",
+  "error.session.move.failed": "El servidor rechazó mover la conversación.",
   "error.session.busy": "La conversación está trabajando. Inténtalo cuando termine.",
   "error.session.duplicate": "Esa sesión ya existe.",
   "error.copy.failed": "No se pudo copiar la carpeta.",
@@ -242,5 +297,6 @@ export const es: Catalog = {
   "error.convert.unavailable": "Convertir necesita la aplicación de escritorio; una ventana del navegador no tiene acceso a archivos.",
   "error.http.error": "El servidor rechazó la petición.",
   "error.network.error": "La aplicación no pudo conectar con su servidor.",
+  "error.ipc.unavailable": "El acceso a archivos no está disponible. Reinicia la aplicación e inténtalo de nuevo.",
   "error.unknown": "Algo falló. Inténtalo de nuevo.",
 }

@@ -90,8 +90,8 @@ function fitEllipsisSuffix(root: string, tail: string, limit: number, separator 
 /**
  * Shortens a filesystem path to at most `max` characters by eliding the middle, so the drive
  * letter (or UNC server/share) and the last segment stay readable, e.g.
- * `C:\Users\Usuario\Desktop\open-code-scratch-chat\Scratch Chat` becomes
- * `C:\Users\Usuario\Desktop\open-co...\Scratch Chat` at `max = 48`.
+ * `C:\Users\someone\Desktop\open-code-scratch-chat\Scratch Chat` becomes
+ * `C:\Users\someone\Desktop\open-co...\Scratch Chat` at `max = 48`.
  *
  * The result never splits a surrogate pair (emoji stay whole) and never introduces doubled
  * separators. When `max` is too small to keep both ends, the tail wins; below the ellipsis width

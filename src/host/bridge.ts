@@ -1,11 +1,12 @@
-import { isConflictError } from "@opencode/client"
+import { isConflictError, isSessionNotFoundError } from "@opencode/client"
 import type { MountedSession, SessionRef, SetupContext } from "@opencode/plugin/gui"
-import { ScratchFs } from "../shared/ipc.ts"
+import { scratchFs } from "../shared/ipc.ts"
 import { fail, ok, type Result } from "../shared/result.ts"
 import type {
   ClientPorts,
   DraftPort,
   PickPort,
+  ProjectInfo,
   SessionsPort,
   SessionView,
   SettingsPort,
@@ -28,6 +29,8 @@ export interface Bridge {
 }
 
 export function createBridge(ctx: BridgeContext): Bridge {
+  // The Ipc id must live under the runtime plugin id, and the host owns that id: derive it here.
+  const fsIpc = scratchFs(ctx.id)
   return {
     settings: createSettings(ctx),
     draft: {
@@ -49,13 +52,14 @@ export function createBridge(ctx: BridgeContext): Bridge {
       // client for a token and makes it follow main across restarts, so reading it where it is used never holds a
       // client from an earlier provider. On the web the Ipc is inactive and each call rejects, which callers treat
       // as a failed filesystem operation; the rejection is propagated rather than hidden.
-      localAppData: () => ctx.main(ScratchFs).localAppData(),
-      exists: (path) => ctx.main(ScratchFs).exists({ path }),
-      isDirectory: (path) => ctx.main(ScratchFs).isDirectory({ path }),
-      mkdirs: (path) => ctx.main(ScratchFs).mkdirs({ path }),
-      copyTree: (from, to) => ctx.main(ScratchFs).copyTree({ from, to }),
-      removeTree: (path) => ctx.main(ScratchFs).removeTree({ path }),
-      gitInit: (path) => ctx.main(ScratchFs).gitInit({ path }),
+      localAppData: () => ctx.main(fsIpc).localAppData(),
+      exists: (path) => ctx.main(fsIpc).exists({ path }),
+      isDirectory: (path) => ctx.main(fsIpc).isDirectory({ path }),
+      mkdirs: (path) => ctx.main(fsIpc).mkdirs({ path }),
+      copyTree: (from, to) => ctx.main(fsIpc).copyTree({ from, to }),
+      removeTree: (path) => ctx.main(fsIpc).removeTree({ path }),
+      removeTreeChecked: (path, root) => ctx.main(fsIpc).removeTreeChecked({ path, root }),
+      gitInit: (path) => ctx.main(fsIpc).gitInit({ path }),
     },
     clients: {
       clientFor: (serverId) => ({
@@ -63,6 +67,9 @@ export function createBridge(ctx: BridgeContext): Bridge {
         vcsInit: (directory) => vcsInit(ctx, serverId, directory),
         sessionGet: (sessionId) => sessionGet(ctx, serverId, sessionId),
         sessionMove: (sessionId, directory) => sessionMove(ctx, serverId, sessionId, directory),
+        sessionRemove: (sessionId) => sessionRemove(ctx, serverId, sessionId),
+        projectList: () => projectList(ctx, serverId),
+        projectUpdate: (projectId, input) => projectUpdate(ctx, serverId, projectId, input),
       }),
     },
     picker: {
@@ -166,6 +173,46 @@ async function sessionMove(
     return ok(null)
   } catch (error) {
     return fail("session.move.failed", describe(error))
+  }
+}
+
+// A 404 is the port's not-found answer; every other failure stays a delete failure with the server's message.
+async function sessionRemove(
+  ctx: BridgeContext,
+  serverId: string,
+  sessionId: string,
+): Promise<Result<null>> {
+  try {
+    await client(ctx, serverId).session.remove({ sessionID: sessionId })
+    return ok(null)
+  } catch (error) {
+    if (isSessionNotFoundError(error)) return fail("session.notFound")
+    return fail("delete.failed", describe(error))
+  }
+}
+
+// `project.list` answers `Project[]`; the port keeps only the id, the canonical directory and the name.
+// `Project.name` is optional on the wire (the server may have none), so an unnamed project reads as "".
+async function projectList(ctx: BridgeContext, serverId: string): Promise<Result<readonly ProjectInfo[]>> {
+  try {
+    const projects = await client(ctx, serverId).project.list()
+    return ok(projects.map((project) => ({ id: project.id, canonical: project.canonical, name: project.name ?? "" })))
+  } catch (error) {
+    return fail("projects.failed", describe(error))
+  }
+}
+
+async function projectUpdate(
+  ctx: BridgeContext,
+  serverId: string,
+  projectId: string,
+  input: { name: string },
+): Promise<Result<null>> {
+  try {
+    await client(ctx, serverId).project.update({ projectID: projectId, name: input.name })
+    return ok(null)
+  } catch (error) {
+    return fail("project.update.failed", describe(error))
   }
 }
 

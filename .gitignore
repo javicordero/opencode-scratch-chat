@@ -4,3 +4,15 @@ dist
 *.log
 coverage
 .DS_Store
+
+# Local secrets and throwaway files
+.env
+.env.*
+*.key
+*.pem
+*.bak
+*.bak-*
+*.orig
+
+# Local validation notes (personal paths, not part of the product)
+docs/VALIDATION-READY.md

@@ -11,19 +11,19 @@ Status markers, as in `ARCH.md`:
   A run of this script is what turns it into a fact.
 
 The work plan lives outside this repository, in
-`C:\Users\Usuario\Desktop\opencode-rune-plugins\PORT-V2.md` (§5 packaging and installation, §11 pending
+`C:\Users\someone\Desktop\opencode-rune-plugins\PORT-V2.md` (§5 packaging and installation, §11 pending
 checks). The API facts quoted below were read from the V2 source tree at
-`C:\Users\Usuario\Desktop\opencode-rune-plugins\opencode-server`.
+`C:\Users\someone\Desktop\opencode-rune-plugins\opencode-server`.
 
 ## 0. What can be validated today
 
 | Surface | Today | Why |
 |---|---|---|
 | `npm install`, `npm test` | Runs | The tree builds and tests under Node. |
-| `npm run typecheck` | Fails in `src/host/bridge.ts` | Mid-port; see `ARCH.md`. |
-| `npm run build` → `dist/gui-experimental.cjs` | **Blocked** | Waits for `src/gui.tsx`, the `Plugin.define` entry. |
-| Loading the bundle in the app, F1, F2, F4 | **Blocked** | Needs the bundle above. |
-| F3 (Convert) | **Blocked** | Needs F2's dialog and the `copyTree` / `gitInit` Ipc. |
+| `npm run typecheck` | Re-run before trusting | `ARCH.md` reports a failure in `src/host/bridge.ts` from the mid-port state. |
+| `npm run build` → `dist/gui-experimental.cjs` | **[pending]** | The `Plugin.define` entry and the window modules now exist (`src/gui.tsx`, `src/ui/*`); §2 is what confirms the bundle. |
+| Loading the bundle in the app, F1, F2, F4, §4.7 | **[pending]** | Needs a green build and a load (§3). |
+| F3 (Convert) | **[pending]** | Needs F2's dialog and the `copyTree` / `gitInit` Ipc. |
 
 Run the sections in order once the build produces `dist/gui-experimental.cjs`. Sections 2 and 3 can be
 exercised earlier to prove the loading path with any throwaway bundle.
@@ -80,8 +80,8 @@ Two options. A is the default; B needs the user's permission.
 Supported, and verified by execution:
 
 - `packages/util/src/global.ts:79` — `acquire({ config: process.env.OPENCODE_CONFIG_DIR ?? Path.config })`.
-- `opencode debug paths` printed `config C:\Users\Usuario\AppData\Local\Temp\opencode-cfgtest` with the
-  variable set, and `C:\Users\Usuario\.config\opencode` without it.
+- `opencode debug paths` printed `config C:\Users\someone\AppData\Local\Temp\opencode-cfgtest` with the
+  variable set, and `C:\Users\someone\.config\opencode` without it.
 - Without the variable, Windows takes the XDG default `%USERPROFILE%\.config\opencode`, not `%APPDATA%`
   (`packages/util/src/global-roots.ts:5-18`; `global-roots.ts` has no Windows branch).
 
@@ -212,7 +212,7 @@ Command palette: **Start New Project**; the dialog has Name, Location, **Choose�
 | Create twice with the same name | Second attempt rejected, first folder untouched |
 
 ```powershell
-git -C "C:\Users\Usuario\Desktop\demo" rev-parse --show-toplevel
+git -C "C:\Users\someone\Desktop\demo" rev-parse --show-toplevel
 ```
 
 ### 4.3 F3 — Convert to Project
@@ -261,6 +261,112 @@ store survived, not only the UI.
 | Palette, type "scratch" | Group "Scratch Chats" with New scratch session, Start New Project, Convert to Project, Scratch Chat Settings |
 | Settings › Shortcuts, bind "New scratch session" | The bound key opens a scratch chat from anywhere in the window |
 | No server connected | New scratch session fails with "No server is connected…", and nothing is created on disk |
+
+### 4.7 Parity with Rune
+
+`docs/PARITY.md` states the rule each check protects. Every row also names what the code registers today, so
+a failure reads as a parity bug with a file to open, not as a surprise.
+
+#### Titlebar pills
+
+| Step | Expected |
+|---|---|
+| Look at the titlebar | Two pills: **New scratch session** (icon `prompt`) and **New project** (icon `grid-plus`) |
+| Hover each pill | Tooltip shows the **effective** chord: `Ctrl+Alt+N` and `Ctrl+Alt+Shift+M` |
+| Click each pill | Same action as its palette command: a scratch chat opens, or the project dialog opens |
+
+Facts: `src/ui/titlebar.tsx` registers both pills, and each tooltip is `ctx.keybinds.keybind("<plugin>.<command>")`
+joined with `+` (`titlebar.shortcut` is the bare `{{keys}}`), which is why a rebind shows up without reloading.
+The chords come from `src/ui/keybinds.ts`: `newChat` = `ctrl+alt+n`, `newProject` = `ctrl+alt+shift+m`,
+`convert` = `mod+alt+c`; the `project` command carries the same bind (`src/ui/commands.ts`). A pill whose
+command has no keys shows no tooltip rather than an empty pair.
+
+#### Default shortcuts and rebinding
+
+| Step | Expected |
+|---|---|
+| `Ctrl+Alt+N` with a scratch chat focused | A new scratch chat opens in its own folder |
+| `Ctrl+Alt+C` on a scratch chat | The Convert dialog opens |
+| `Ctrl+Alt+Shift+M` | The New project dialog opens |
+| Settings › Shortcuts, rebind New scratch session to `Ctrl+Alt+Y` | The new chord creates a scratch chat, `Ctrl+Alt+N` no longer does, and the pill tooltip shows `Ctrl+Alt+Y` at once |
+| Restart the app | The custom chord survives, and the tooltip and shortcut chip still show it |
+| Unbind the shortcut | No chord triggers it; the pill tooltip shows no keys, and the settings page reads "No shortcut bound" |
+
+Rebinds belong to the host, not to the plugin: they are not in `opencode.json`. `Command.bind` is only the
+default and `ctx.keybinds.keybind()` returns the effective value, reactively (`packages/plugin/src/gui/host-apis.ts:1242-1248`).
+Convert's `mod+alt+c` is `Ctrl+Alt+C` on Windows and `Cmd+Alt+C` on macOS (`src/ui/keybinds.ts`).
+
+#### Composer pill
+
+| Session | Expected |
+|---|---|
+| A scratch chat inside the root, not the root itself | Pill "Convert to Project…" |
+| A conversation whose folder **is** the root | Pill "Adopt into workspace…" |
+| A conversation outside the root | No pill |
+| A conversation that is working (busy) | No pill |
+| Switch tabs quickly | The pill follows the routed session and never shows on the wrong one |
+
+Facts: `src/ui/composer-pill.tsx` gates `show` on the routed session from the bridge, its `busy` mark and
+`isInsideRoot`/`samePath` against the stored root, and reads the same state again in `run`.
+
+#### Slots
+
+| Where | Expected |
+|---|---|
+| The conversation's location menu | **Copy path** only; Convert is no longer a row there |
+| A conversation's header | No plugin button; Convert lives in the composer pill and the palette |
+| Copy path | Writes the folder to the clipboard and toasts the path |
+
+`src/ui/slots.tsx` registers the single `session.location.menu` row. The header button and the menu's convert
+row were removed when the pill took over, so seeing either is a regression.
+
+#### Dialogs
+
+| Step | Expected |
+|---|---|
+| Open New project | Title "Start New Project", fields Name and Location (with **Choose…**), buttons **Cancel** / **Create project**. No subtitle line |
+| Open Convert | Title "Convert to Project", fields Name and Location, buttons **Cancel** / **Convert**. No subtitle line |
+| Existing folder in New project | "That folder already exists. Choose another name." under the field (`error.name.exists`) |
+| Existing folder in Convert | "That folder already exists. Convert will not overwrite it; choose another name." (`error.target.exists`, `src/flows/convert.ts`) |
+| Switch language with a dialog open | Its title, fields, buttons and error line change too |
+
+Read the copy in both languages against `src/ui/i18n.ts`: the English and Spanish strings are the source of truth,
+so a paraphrase in the UI is a bug in the UI.
+
+#### Settings page
+
+| Step | Expected |
+|---|---|
+| Open it | Four rows: **Root folder**, **Show conversation actions**, **New scratch session shortcut**, **Convert to Project shortcut** |
+| Page icon | The comment icon in the settings list and on the page (`icon: "comment"`, `src/ui/settings.tsx`) |
+| Both shortcuts bound | `Ctrl+Alt+N` and `Ctrl+Alt+C` as chips, read through `ctx.keybinds.keybind()`, so they follow a change made in Settings › Shortcuts while this page stays open |
+| Unbind one in Settings › Shortcuts | That row reads "No shortcut bound" (`settings.shortcut.unbound`) and shows no chip, without a reload |
+| Change the root | Saved at once and kept after a restart |
+
+#### Hot i18n
+
+| Step | Expected |
+|---|---|
+| Settings › language to Spanish, settings page open | Page title, rows and buttons switch to Spanish with no reload |
+| Open a dialog in Spanish | Title, fields and buttons in Spanish; an error shows the Spanish message, not the English one |
+| Composer pill in Spanish | "Convertir en proyecto…" / "Adoptar en workspace…" |
+| Back to English | Everything returns; no Spanish text is left behind |
+
+#### Folders and the single repository
+
+| Where | Expected |
+|---|---|
+| Scratch root | `%LOCALAPPDATA%\Scratch Chat` — with the space |
+| Default project parent | `%LOCALAPPDATA%\Scratch-Chat-Projects` — hyphenated |
+| `.git` | Exactly one, at the root; the conversation folders inside have none |
+
+```powershell
+Get-ChildItem "$env:LOCALAPPDATA" -Directory -Filter "Scratch*" | Select-Object Name
+Get-ChildItem "$env:LOCALAPPDATA\Scratch Chat" -Recurse -Force -Directory -Filter .git | Measure-Object
+```
+
+The two names are the defaults of `src/flows/workspaces.ts` and `src/flows/projects.ts`; the settings page
+repeats them only as placeholders (`src/ui/settings.tsx`).
 
 ## 5. Plugin errors
 
@@ -319,3 +425,4 @@ run settles it:
 - Startup cost of the bundle being evaluated once per window.
 - Windows paths: config and cache under `%USERPROFILE%\.config` / `.cache`, and what `OPENCODE_CONFIG_DIR`
   changes beyond the config directory (nothing).
+- The comment icon, both shortcut rows and their "No shortcut bound" fallback are drawn as described (§4.7).

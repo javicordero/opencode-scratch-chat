@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { en, es } from "../src/ui/i18n.ts"
+import { en, es, failureMessage, type Translate } from "../src/ui/i18n.ts"
 
 // Every code a Result carries, as the flows, path validation and main-process adapters emit them.
 const ERROR_CODES: readonly string[] = [
@@ -17,6 +17,8 @@ const ERROR_CODES: readonly string[] = [
   "target.exists",
   "path.empty",
   "path.notAbsolute",
+  "path.missing",
+  "path.notDirectory",
   "path.exists",
   "path.notWritable",
   "path.illegal",
@@ -24,7 +26,10 @@ const ERROR_CODES: readonly string[] = [
   "git.missing",
   "git.failed",
   "server.unavailable",
+  "location.failed",
   "session.notFound",
+  "session.failed",
+  "session.move.failed",
   "session.busy",
   "session.duplicate",
   "copy.failed",
@@ -148,6 +153,37 @@ test("every Result code has an error message in both locales", () => {
     assert.ok("error." + code in en, "missing en error." + code)
     assert.ok("error." + code in es, "missing es error." + code)
   }
+})
+
+// A minimal catalog reader: the key's template with its placeholders filled, as the host does.
+function translate(messages: Readonly<Record<string, string>>): Translate {
+  return (key: string, params?: Record<string, string | number | boolean>): string => {
+    const template: string | undefined = messages[key]
+    if (template === undefined) return key
+    if (!params) return template
+    return template.replace(/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g, (whole: string, name: string): string =>
+      Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : whole,
+    )
+  }
+}
+
+test("failureMessage names the path and Settings for an unwritable root", () => {
+  const path = "C:\\Users\\someone\\Downloads"
+  const englishMessage = failureMessage(translate(english), "path.notWritable", path)
+  assert.strictEqual(
+    englishMessage,
+    "Cannot write to " + path + ": check permissions or change the root folder in Settings.",
+  )
+  const spanishMessage = failureMessage(translate(spanish), "path.notWritable", path)
+  assert.ok(spanishMessage.includes(path), spanishMessage)
+  assert.ok(spanishMessage.includes("Ajustes"), spanishMessage)
+})
+
+test("failureMessage keeps the detail of other codes in parentheses", () => {
+  const t = translate(english)
+  assert.strictEqual(failureMessage(t, "git.failed", "C:\\root"), "Git could not start a repository. (C:\\root)")
+  assert.strictEqual(failureMessage(t, "root.unavailable"), "The root folder is unavailable.")
+  assert.strictEqual(failureMessage(t, "unknown"), "Something went wrong. Try again.")
 })
 
 test("plural keys come in one and other", () => {

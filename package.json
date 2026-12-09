@@ -1,16 +1,30 @@
 {
   "name": "opencode-scratch-chat",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "OpenCode GUI plugin for scratch chat sessions.",
   "keywords": [
     "opencode",
     "plugin",
     "scratch",
-    "sessions"
+    "sessions",
+    "opencode-plugin",
+    "opencode-gui",
+    "opencode-desktop",
+    "gui",
+    "desktop",
+    "solid"
   ],
-  "private": true,
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/javicordero/opencode-scratch-chat.git"
+  },
+  "homepage": "https://github.com/javicordero/opencode-scratch-chat#readme",
+  "bugs": {
+    "url": "https://github.com/javicordero/opencode-scratch-chat/issues"
+  },
+  "author": "Javi Cordero <javiercorderotoscano@gmail.com>",
   "engines": {
     "node": ">=20"
   },

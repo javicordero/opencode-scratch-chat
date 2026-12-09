@@ -1,13 +1,21 @@
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { Schema } from "effect"
-import { ScratchFs } from "../src/shared/ipc.ts"
+import { scratchFs } from "../src/shared/ipc.ts"
 
-// Read the real package.json: the host only accepts `<package name>` or `<package name>.<name>`.
-const packageJson = JSON.parse(
-  readFileSync(new URL("../package.json", import.meta.url), "utf8"),
-) as { name: string }
+// The id the host assigns in the documented install (`"plugins": ["./plugins/local"]`, a bare
+// `gui-experimental.cjs`): the desktop logs the plugin as "local". The host accepts only this id
+// or `<id>.<name>` (desktop host.ts; the window runtime repeats it), and `Ipc.define` does not
+// namespace a relative id, so the token id is derived from `ctx.id`.
+const RUNTIME_PLUGIN_ID = "local"
+
+// The host's ownership rule, mirrored so the test fails when the Ipc id stops matching it.
+function ownedBy(id: string, plugin: string): boolean {
+  return id === plugin || id.startsWith(plugin + ".")
+}
+
+// The token as the documented install derives it, shared by the schema tests below.
+const ScratchFs = scratchFs(RUNTIME_PLUGIN_ID)
 
 const EXPECTED_METHODS: readonly string[] = [
   "localAppData",
@@ -16,6 +24,7 @@ const EXPECTED_METHODS: readonly string[] = [
   "mkdirs",
   "copyTree",
   "removeTree",
+  "removeTreeChecked",
   "gitInit",
 ]
 
@@ -34,18 +43,27 @@ function codec(method: string, side: "input" | "output"): AnyCodec {
   return value as unknown as AnyCodec
 }
 
-test("ScratchFs: ipc token whose id follows the host rule", () => {
+test("scratchFs: the token id follows ctx.id under the host rule", () => {
   assert.strictEqual(ScratchFs.kind, "ipc")
-  assert.strictEqual(typeof packageJson.name, "string")
-  assert.ok(packageJson.name.length > 0, "package.json has no name")
   assert.ok(
-    ScratchFs.id === packageJson.name || ScratchFs.id.startsWith(packageJson.name + "."),
-    ScratchFs.id + " must be " + packageJson.name + " or start with " + packageJson.name + ".",
+    ownedBy(ScratchFs.id, RUNTIME_PLUGIN_ID),
+    ScratchFs.id + " must be " + RUNTIME_PLUGIN_ID + " or start with " + RUNTIME_PLUGIN_ID + ".",
   )
+  assert.strictEqual(ScratchFs.id, RUNTIME_PLUGIN_ID + ".fs")
   assert.strictEqual(ScratchFs.spec.id, ScratchFs.id)
+
+  // The same plugin id gets the same token; another plugin id gets its own namespace. This holds
+  // for a packaged install too, so the npm name is no longer part of the contract.
+  assert.strictEqual(scratchFs(RUNTIME_PLUGIN_ID), ScratchFs)
+  const packaged = scratchFs("opencode-scratch-chat")
+  assert.notStrictEqual(packaged, ScratchFs)
+  assert.strictEqual(packaged.id, "opencode-scratch-chat.fs")
+  assert.ok(ownedBy(packaged.id, "opencode-scratch-chat"))
+  // A relative id is not namespaced by the host: "fs" alone would be refused.
+  assert.strictEqual(ownedBy("fs", RUNTIME_PLUGIN_ID), false)
 })
 
-test("ScratchFs: methods are exactly the seven fs methods", () => {
+test("ScratchFs: methods are exactly the eight fs methods", () => {
   assert.deepStrictEqual(Object.keys(ScratchFs.spec.methods).sort(), EXPECTED_METHODS.slice().sort())
   for (let i = 0; i < EXPECTED_METHODS.length; i += 1) {
     const name = EXPECTED_METHODS[i] as string
@@ -70,6 +88,14 @@ test("ScratchFs: exists rejects {} and accepts { path }", () => {
   const extra = decodeInput({ path: "C:\\x", extra: true }) as Record<string, unknown>
   assert.strictEqual(extra["path"], "C:\\x")
   assert.strictEqual("extra" in extra, false, "unknown keys must not survive decoding")
+})
+
+test("ScratchFs: removeTreeChecked requires path and root", () => {
+  const decodeInput = Schema.decodeUnknownSync(codec("removeTreeChecked", "input"))
+  assert.deepStrictEqual(decodeInput({ path: "C:\\x", root: "C:\\" }), { path: "C:\\x", root: "C:\\" })
+  assert.throws(() => decodeInput({}), Error, "{} has neither path nor root")
+  assert.throws(() => decodeInput({ path: "C:\\x" }), Error, "root is required")
+  assert.throws(() => decodeInput({ root: "C:\\" }), Error, "path is required")
 })
 
 test("ScratchFs: exists output is a boolean", () => {

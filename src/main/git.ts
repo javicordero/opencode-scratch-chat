@@ -10,7 +10,7 @@ import { requireAbsolute } from "./fs.ts"
  * @returns The arguments, without the program.
  */
 export function gitArgs(): readonly string[] {
-  return ["init"]
+  return ["init", "-b", "main"]
 }
 
 /**
@@ -38,7 +38,16 @@ export function gitInit(directory: string): Promise<boolean> {
     child.stdout.on("data", (chunk: string) => output.push(chunk))
     child.stderr.on("data", (chunk: string) => output.push(chunk))
     child.on("error", (cause) => {
-      reject(new Error("git init could not start in " + cwd + ": " + cause.message))
+      // ENOENT is the common case (git absent) and deserves its own words: the raw spawn error
+      // ("spawn git ENOENT") says nothing about what to install or check.
+      const missing = (cause as NodeJS.ErrnoException).code === "ENOENT"
+      reject(
+        new Error(
+          missing
+            ? "Git is not installed or not on PATH (git init in " + cwd + ")"
+            : "git init could not start in " + cwd + ": " + cause.message,
+        ),
+      )
     })
     child.on("close", (code, signal) => {
       if (code === 0) {

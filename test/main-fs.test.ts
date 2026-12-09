@@ -4,7 +4,7 @@ import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { after, before, test } from "node:test"
-import { copyTree, exists, isDirectory, localAppData, mkdirs, removeTree } from "../src/main/fs.ts"
+import { copyTree, exists, isDirectory, localAppData, mkdirs, removeTree, removeTreeChecked } from "../src/main/fs.ts"
 import { gitArgs, gitInit } from "../src/main/git.ts"
 
 // Every test works inside one private temp folder, removed when the file finishes.
@@ -114,11 +114,65 @@ test("gitInit: creates .git and re-initializes an existing repository", async (t
     t.skip("git is not available on this machine")
     return
   }
-  assert.deepEqual([...gitArgs()], ["init"])
+  assert.deepEqual([...gitArgs()], ["init", "-b", "main"])
 
   const dir = at("git-repo")
   await mkdirs(dir)
   assert.strictEqual(await gitInit(dir), true)
   assert.strictEqual(await isDirectory(path.join(dir, ".git")), true)
+  // The default branch is the contract, not whatever the machine's init.defaultBranch says.
+  const branch = spawnSync("git", ["symbolic-ref", "--short", "HEAD"], { cwd: dir, encoding: "utf8" })
+  assert.strictEqual(branch.stdout.trim(), "main")
   assert.strictEqual(await gitInit(dir), true)
+})
+test("removeTreeChecked: deletes only what really lives inside the root", async () => {
+  const root = at("guard-root")
+  const inside = path.join(root, "sub")
+  const outside = at("guard-outside")
+  await fs.mkdir(inside, { recursive: true })
+  await fs.writeFile(path.join(inside, "file.txt"), "x")
+  await fs.mkdir(outside, { recursive: true })
+  await fs.writeFile(path.join(outside, "keep.txt"), "keep")
+
+  assert.strictEqual(await removeTreeChecked(inside, root), true)
+  assert.strictEqual(await exists(inside), false)
+  assert.strictEqual(await exists(root), true)
+
+  assert.strictEqual(await removeTreeChecked(outside, root), false)
+  assert.strictEqual(await fs.readFile(path.join(outside, "keep.txt"), "utf8"), "keep")
+
+  assert.strictEqual(await removeTreeChecked(root, root), false)
+  assert.strictEqual(await exists(root), true)
+
+  assert.strictEqual(await removeTreeChecked(path.join(root, "missing"), root), true)
+
+  const missingRoot = at("guard-missing-root")
+  assert.strictEqual(await removeTreeChecked(path.join(missingRoot, "sub"), missingRoot), false)
+
+  await assert.rejects(removeTreeChecked("relative", root), TypeError)
+  await assert.rejects(removeTreeChecked(outside, "relative"), TypeError)
+})
+
+test("removeTreeChecked: a junction pointing outside the root is refused", async (t) => {
+  if (process.platform !== "win32") {
+    t.skip("junctions are a Windows feature")
+    return
+  }
+  const root = at("guard-junction-root")
+  const target = at("guard-junction-target")
+  const link = path.join(root, "link")
+  await fs.mkdir(root, { recursive: true })
+  await fs.mkdir(target, { recursive: true })
+  await fs.writeFile(path.join(target, "keep.txt"), "keep")
+
+  const made = spawnSync("cmd", ["/c", "mklink", "/J", link, target], { encoding: "utf8" })
+  if (made.status !== 0) {
+    t.skip("mklink /J failed: " + String(made.stderr || made.stdout || made.error).trim())
+    return
+  }
+
+  assert.strictEqual(await removeTreeChecked(link, root), false)
+  assert.strictEqual(await fs.readFile(path.join(target, "keep.txt"), "utf8"), "keep")
+  // Node reports a junction as a symbolic link, never as its target directory.
+  assert.strictEqual((await fs.lstat(link)).isSymbolicLink(), true)
 })

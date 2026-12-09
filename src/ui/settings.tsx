@@ -4,17 +4,16 @@ import { joinPath, validateDirectory } from "../shared/paths.ts"
 import type { SettingsPort, ScratchFsPort } from "../shared/types.ts"
 import { CLASSES } from "./styles.ts"
 
-// The plugin's Settings page: where scratch chats live, the palette actions and the default project folder.
-// Every field persists through `SettingsPort.update` only; nothing here touches the filesystem beyond reading
-// the LOCALAPPDATA the two defaults are built on, and no folder is created from this page (Rune behaves the same:
-// the root is made on first use).
+// The plugin's Settings page, as Rune draws it: where scratch chats live, the Git choice for new projects and the
+// two shortcuts the host publishes. Every field persists through `SettingsPort.update` only; nothing here touches the filesystem
+// beyond reading the LOCALAPPDATA the default root is built on, and no folder is created from this page (Rune behaves
+// the same: the root is made on first use).
 
-// The two folder names Rune derives from LOCALAPPDATA. They live in ./flows/workspaces.ts and ./flows/projects.ts;
-// they are repeated here because this page only needs the text they show as a default, not the flows themselves.
+// The folder name Rune derives from LOCALAPPDATA. It lives in ./flows/workspaces.ts; it is repeated here because this
+// page only needs the text it shows as a default, not the flow itself.
 const ROOT_NAME = "Scratch Chat"
-const PROJECTS_PARENT = "Scratch-Chat-Projects"
 
-/** What the page needs from the host: the settings store, and the base folder the defaults hang from. */
+/** What the page needs from the host: the settings store, and the base folder the default hangs from. */
 export interface SettingsPageDeps {
   readonly settings: SettingsPort
   readonly fs: ScratchFsPort
@@ -35,13 +34,11 @@ export function settingsPage<D>(ctx: SetupContext<D>, deps: SettingsPageDeps): S
   }
 
   function Settings() {
-    // The stored values are the source of truth; the fields keep a draft so a half-typed path is never persisted.
+    // The stored value is the source of truth; the field keeps a draft so a half-typed path is never persisted.
     const [rootText, setRootText] = createSignal(deps.settings.settings().root ?? "")
     const [rootError, setRootError] = createSignal("")
-    const [locationText, setLocationText] = createSignal(deps.settings.settings().location ?? "")
-    const [locationError, setLocationError] = createSignal("")
 
-    // Both defaults need the app data folder once; a browser window has none, which reads as an empty string.
+    // The default needs the app data folder once; a browser window has none, which reads as an empty string.
     const [appData] = createResource(async () => {
       try {
         return await deps.fs.localAppData()
@@ -50,10 +47,9 @@ export function settingsPage<D>(ctx: SetupContext<D>, deps: SettingsPageDeps): S
       }
     })
 
-    // Follow the store when someone else changes a value (another window, a flow that resolved the root). A draft
+    // Follow the store when someone else changes the value (another window, a flow that resolved the root). A draft
     // being typed is left alone: only a change of the stored value re-syncs the field.
     let syncedRoot: string | null = deps.settings.settings().root
-    let syncedLocation: string | null = deps.settings.settings().location
     createEffect(() => {
       const stored = deps.settings.settings().root
       if (stored === syncedRoot) return
@@ -61,42 +57,20 @@ export function settingsPage<D>(ctx: SetupContext<D>, deps: SettingsPageDeps): S
       setRootText(stored ?? "")
       setRootError("")
     })
-    createEffect(() => {
-      const stored = deps.settings.settings().location
-      if (stored === syncedLocation) return
-      syncedLocation = stored
-      setLocationText(stored ?? "")
-      setLocationError("")
-    })
 
     function defaultRoot(): string {
       const base = appData()
       return typeof base === "string" && base !== "" ? joinPath(base, ROOT_NAME) : ""
     }
 
-    function defaultLocation(): string {
-      const base = appData()
-      return typeof base === "string" && base !== "" ? joinPath(base, PROJECTS_PARENT) : ""
-    }
-
-    // The line under the root row: the path the plugin would use while no root is stored.
-    function rootHint(): string {
-      if (deps.settings.settings().root !== null) return ""
-      if (appData() === undefined) return ""
-      const fallback = defaultRoot()
-      return fallback === "" ? t("settings.root.unset") : t("settings.root.default", { path: fallback })
-    }
-
-    function locationHint(): string {
-      if (deps.settings.settings().location !== null) return ""
-      const fallback = defaultLocation()
-      return fallback === "" ? "" : t("settings.root.default", { path: fallback })
-    }
+    // The folder the page acts on: the stored root, else the one the plugin would use while none is stored. Show only
+    // appears for it, and only in the desktop app, where a file manager can be asked to reveal a folder.
+    const shownRoot = (): string => deps.settings.settings().root ?? defaultRoot()
 
     // An empty field is "unset", which the store keeps as null; anything else must pass the shared path check
     // before it is written, so a relative or wildcard path never reaches the store.
-    function storeRoot(text: string): void {
-      const path = text.trim()
+    function storeRoot(value: string): void {
+      const path = value.trim()
       if (path === "") {
         setRootError("")
         deps.settings.update({ root: null })
@@ -111,148 +85,116 @@ export function settingsPage<D>(ctx: SetupContext<D>, deps: SettingsPageDeps): S
       deps.settings.update({ root: path })
     }
 
-    function storeLocation(text: string): void {
-      const path = text.trim()
-      if (path === "") {
-        setLocationError("")
-        deps.settings.update({ location: null })
-        return
-      }
-      const valid = validateDirectory(path)
-      if (!valid.ok) {
-        setLocationError(valid.code)
-        return
-      }
-      setLocationError("")
-      deps.settings.update({ location: path })
-    }
-
     // The native picker is desktop only: without `ctx.desktop` the button is not rendered at all.
-    async function pick(into: "root" | "location"): Promise<void> {
+    async function pickRoot(): Promise<void> {
       const desktop = ctx.desktop
       if (!desktop) return
       let picked: readonly string[] = []
       try {
-        picked = await desktop.pick({
-          directory: true,
-          title: into === "root" ? t("settings.root") : t("dialog.project.location"),
-        })
+        picked = await desktop.pick({ directory: true, title: t("settings.root") })
       } catch {
-        if (into === "root") setRootError("unknown")
-        else setLocationError("unknown")
+        setRootError("unknown")
         return
       }
       const path = picked[0]
       if (path === undefined || path === "") return
-      // A pick is a finished choice: apply it at once, as Rune's Change button did.
-      if (into === "root") {
-        setRootText(path)
-        storeRoot(path)
-        return
-      }
-      setLocationText(path)
-      storeLocation(path)
+      // A pick is a finished choice: apply it at once, without a second confirmation.
+      setRootText(path)
+      storeRoot(path)
     }
 
+    // A failed reveal has no place to be reported: the folder manager is the only feedback it has.
+    async function revealRoot(): Promise<void> {
+      const desktop = ctx.desktop
+      const path = shownRoot()
+      if (!desktop || path === "") return
+      try {
+        await desktop.reveal(path)
+      } catch {
+        // Nothing to show: the reveal either opened the folder or did not.
+      }
+    }
+
+    // The effective keybind of a published command, empty when the user unbound it. Read through `ctx.keybinds` so the
+    // chips follow a change made in Settings > Shortcuts while this page stays open. The host owns them: the rows show
+    // the binding, they never edit it.
+    const shortcut = (command: "new" | "convert"): readonly string[] => ctx.keybinds.keybind(`${ctx.id}.${command}`)
+
     return (
-      <ctx.ui.SettingsLayout title={t("command.settings.title")} description={t("settings.description")}>
-        <ctx.ui.SettingsSection>
-          <ctx.ui.SettingsRow
-            id="settings-root"
-            title={t("settings.root")}
-            description={
-              <Show when={rootHint() !== ""}>
-                <span class={CLASSES.muted}>{rootHint()}</span>
-              </Show>
-            }
-          >
-            <div class={CLASSES.field}>
-              <div class={CLASSES.row}>
-                <ctx.ui.TextInput
-                  label={t("settings.root")}
-                  value={rootText()}
-                  placeholder={defaultRoot()}
-                  invalid={rootError() !== ""}
-                  onInput={(value) => {
-                    setRootText(value)
-                    if (rootError() !== "") setRootError("")
-                  }}
-                  onSubmit={() => storeRoot(rootText())}
-                />
-                <Show when={ctx.desktop}>
-                  <ctx.ui.Button icon="folder" size="small" onClick={() => void pick("root")}>
-                    {t("common.browse")}
-                  </ctx.ui.Button>
+      <ctx.ui.SettingsLayout title={t("settings.title")} description={t("settings.description")}>
+        <div class={CLASSES.animIn}>
+          <ctx.ui.SettingsSection>
+            <ctx.ui.SettingsRow id="settings-root" title={t("settings.root")}>
+              <div class={CLASSES.field}>
+                <div class={CLASSES.row + " " + CLASSES.rowWrap}>
+                  <ctx.ui.TextInput
+                    class={CLASSES.input}
+                    label={t("settings.root")}
+                    value={rootText()}
+                    placeholder={defaultRoot()}
+                    invalid={rootError() !== ""}
+                    onInput={(value) => {
+                      setRootText(value)
+                      if (rootError() !== "") setRootError("")
+                    }}
+                    onSubmit={() => storeRoot(rootText())}
+                  />
+                  <div class={CLASSES.actions + " " + CLASSES.actionsWrap}>
+                    <Show when={ctx.desktop}>
+                      <ctx.ui.Button icon="folder" size="small" onClick={() => void pickRoot()}>
+                        {t("common.browse")}
+                      </ctx.ui.Button>
+                    </Show>
+                    <Show when={ctx.desktop !== undefined && shownRoot() !== ""}>
+                      <ctx.ui.Button size="small" onClick={() => void revealRoot()}>
+                        {t("settings.reveal")}
+                      </ctx.ui.Button>
+                    </Show>
+                  </div>
+                </div>
+                <Show when={rootError() !== ""}>
+                  <span class={CLASSES.error}>{errorText(rootError())}</span>
                 </Show>
-                <ctx.ui.Button size="small" onClick={() => storeRoot(rootText())}>
-                  {t("settings.change")}
-                </ctx.ui.Button>
               </div>
-              <Show when={rootError() !== ""}>
-                <span class={CLASSES.error}>{errorText(rootError())}</span>
-              </Show>
-            </div>
-          </ctx.ui.SettingsRow>
+            </ctx.ui.SettingsRow>
 
-          <ctx.ui.SettingsRow
-            id="settings-show-actions"
-            title={t("settings.showActions")}
-            description={t("settings.showActions.description")}
-          >
-            <ctx.ui.Switch
-              label={t("settings.showActions")}
-              hideLabel
-              checked={deps.settings.settings().showActions}
-              onChange={(checked) => deps.settings.update({ showActions: checked })}
-            />
-          </ctx.ui.SettingsRow>
+            <ctx.ui.SettingsRow id="settings-init-git" title={t("settings.initGit")}>
+              <ctx.ui.Switch
+                label={t("settings.initGit")}
+                hideLabel
+                checked={deps.settings.settings().initGit}
+                onChange={(checked) => deps.settings.update({ initGit: checked })}
+              />
+            </ctx.ui.SettingsRow>
 
-          <ctx.ui.SettingsRow
-            id="settings-location"
-            title={t("dialog.project.location")}
-            description={
-              <Show when={locationHint() !== ""}>
-                <span class={CLASSES.muted}>{locationHint()}</span>
+            <ctx.ui.SettingsRow id="settings-shortcut" title={t("settings.shortcut")}>
+              <Show
+                when={shortcut("new").length > 0}
+                fallback={<span class={CLASSES.muted}>{t("settings.shortcut.unbound")}</span>}
+              >
+                <ctx.ui.Keybind keys={shortcut("new")} />
               </Show>
-            }
-          >
-            <div class={CLASSES.field}>
-              <div class={CLASSES.row}>
-                <ctx.ui.TextInput
-                  label={t("dialog.project.location")}
-                  value={locationText()}
-                  placeholder={defaultLocation()}
-                  invalid={locationError() !== ""}
-                  onInput={(value) => {
-                    setLocationText(value)
-                    if (locationError() !== "") setLocationError("")
-                  }}
-                  onSubmit={() => storeLocation(locationText())}
-                />
-                <Show when={ctx.desktop}>
-                  <ctx.ui.Button icon="folder" size="small" onClick={() => void pick("location")}>
-                    {t("common.browse")}
-                  </ctx.ui.Button>
-                </Show>
-                <ctx.ui.Button size="small" onClick={() => storeLocation(locationText())}>
-                  {t("settings.change")}
-                </ctx.ui.Button>
-              </div>
-              <Show when={locationError() !== ""}>
-                <span class={CLASSES.error}>{errorText(locationError())}</span>
+            </ctx.ui.SettingsRow>
+
+            <ctx.ui.SettingsRow id="settings-convert-shortcut" title={t("settings.convertShortcut")}>
+              <Show
+                when={shortcut("convert").length > 0}
+                fallback={<span class={CLASSES.muted}>{t("settings.shortcut.unbound")}</span>}
+              >
+                <ctx.ui.Keybind keys={shortcut("convert")} />
               </Show>
-            </div>
-          </ctx.ui.SettingsRow>
-        </ctx.ui.SettingsSection>
+            </ctx.ui.SettingsRow>
+          </ctx.ui.SettingsSection>
+        </div>
       </ctx.ui.SettingsLayout>
     )
   }
 
   return {
     id: "settings",
-    icon: "folder-add-left",
+    icon: "comment",
     get title(): string {
-      return t("command.settings.title")
+      return t("settings.title")
     },
     // Indexed without mounting the page: the ids match the rows' `id`, so a search pick reveals its row.
     get entries() {
@@ -261,20 +203,14 @@ export function settingsPage<D>(ctx: SetupContext<D>, deps: SettingsPageDeps): S
         {
           id: "settings-root",
           title: t("settings.root"),
-          description: t("home.rootPending"),
-          keywords: "root folder carpeta raiz scratch chats",
+          keywords: "folder root path reveal change",
         },
+        { id: "settings-init-git", title: t("settings.initGit"), keywords: "git repository init vcs" },
+        { id: "settings-shortcut", title: t("settings.shortcut"), keywords: "keybind keyboard shortcut hotkey" },
         {
-          id: "settings-show-actions",
-          title: t("settings.showActions"),
-          description: t("settings.showActions.description"),
-          keywords: "actions adopt delete palette",
-        },
-        {
-          id: "settings-location",
-          title: t("dialog.project.location"),
-          description: t("dialog.project.locationPlaceholder"),
-          keywords: "projects location carpeta proyectos",
+          id: "settings-convert-shortcut",
+          title: t("settings.convertShortcut"),
+          keywords: "keybind keyboard shortcut hotkey convert project",
         },
       ]
     },

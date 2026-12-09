@@ -2,7 +2,7 @@ import { isInsideRoot, samePath, slugify } from "../shared/paths.ts"
 import type { SessionView } from "../shared/types.ts"
 
 // Which conversation actions the palette offers right now: pure predicates over the routed
-// session, the root and the user's switch. The UI supplies the services; this stays host-free.
+// session and the root. The UI supplies the services; this stays host-free.
 
 function rootText(root: string | null | undefined): string {
   return typeof root === "string" && root !== "" ? root : ""
@@ -19,9 +19,7 @@ function directoryOf(session: SessionView | null | undefined): string | null {
 export function canAdopt(
   session: SessionView | null | undefined,
   root: string | null | undefined,
-  showActions?: boolean,
 ): boolean {
-  if (showActions === false) return false
   if (!session || typeof session !== "object" || session.busy === true) return false
   const directory: string | null = directoryOf(session)
   if (!directory) return false
@@ -33,9 +31,7 @@ export function canAdopt(
 export function canDelete(
   session: SessionView | null | undefined,
   root: string | null | undefined,
-  showActions?: boolean,
 ): boolean {
-  if (showActions === false) return false
   if (!session || typeof session !== "object") return false
   const directory: string | null = directoryOf(session)
   if (!directory) return false

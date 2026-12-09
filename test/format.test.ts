@@ -28,11 +28,11 @@ test("shortenPath: paths at or under max are returned unchanged", () => {
 
 test("shortenPath: keeps the drive and the last segment", () => {
   const long: string =
-    "C:\\Users\\Usuario\\Desktop\\open-code-scratch-chat\\Scratch Chat"
+    "C:\\Users\\someone\\Desktop\\open-code-scratch-chat\\Scratch Chat"
   const out: string = expectShortened(long, 48)
   assert.strictEqual(
     out,
-    "C:\\Users\\Usuario\\Desktop\\open-co...\\Scratch Chat",
+    "C:\\Users\\someone\\Desktop\\open-co...\\Scratch Chat",
   )
   assert.ok(out.startsWith("C:\\"))
   assert.ok(out.endsWith("\\Scratch Chat"))
@@ -54,7 +54,7 @@ test("shortenPath: keeps a UNC share intact", () => {
 
 test("shortenPath: a trailing separator never doubles the join", () => {
   const withSlash: string =
-    "C:\\Users\\Usuario\\Desktop\\open-code-scratch-chat\\Scratch Chat\\"
+    "C:\\Users\\someone\\Desktop\\open-code-scratch-chat\\Scratch Chat\\"
   const out: string = expectShortened(withSlash, 48)
   assert.ok(out.endsWith("\\Scratch Chat"), out)
   assert.ok(!out.includes("\\\\"), out)
@@ -62,7 +62,7 @@ test("shortenPath: a trailing separator never doubles the join", () => {
 
 test("shortenPath: tiny budgets degrade to the ellipsis or its prefix", () => {
   const long: string =
-    "C:\\Users\\Usuario\\Desktop\\open-code-scratch-chat\\Scratch Chat"
+    "C:\\Users\\someone\\Desktop\\open-code-scratch-chat\\Scratch Chat"
   assert.strictEqual(shortenPath(long, 0), "")
   assert.strictEqual(shortenPath(long, 1), ".")
   assert.strictEqual(shortenPath(long, 2), "..")

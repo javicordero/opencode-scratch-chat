@@ -255,18 +255,20 @@ free name, so the flow owns the retry.
 **What is left.** None for normal use: 50 same-day chats with the same first prompt is the point where
 the error appears, and the next message changes the slug.
 
-## 21. The Ipc id is tied to the package name
+## 21. The Ipc id depends on `ctx.id` agreeing in both halves
 
-**What happens.** `ScratchFs` is declared as `opencode-scratch-chat.fs`, because the desktop main
-process accepts only `<pluginId>` or `<pluginId>.<name>` and a GUI-only package takes its id from the
-npm package name. Renaming the package, or installing it under another name, changes `ctx.id` and the
-hard-coded Ipc id stops matching, so `main` refuses the registration and every filesystem call
-rejects.
+**What happens.** `scratchFs(ctx.id)` names the Ipc `<ctx.id>.fs`, because the desktop main process
+accepts only `<pluginId>` or `<pluginId>.<name>` and `Ipc.define` does not namespace a relative id.
+The id is no longer tied to the npm package name: the documented install loads the plugin directory
+as `local`, and `ctx.id` is `local` there.
 
-**Why.** The rule comes from the host, not from the plugin (`host.ts:750`).
+**Why.** The rule comes from the host, not from the plugin (`host.ts:750`). The SDK exposes
+`ctx.id` on `BaseContext`, which both `SetupContext` and `MainContext` extend.
 
-**What is left.** Treat the package name as part of the contract; if it ever changes, change the id in
-`src/shared/ipc.ts` in the same commit.
+**What is left.** The window (`ctx.main(scratchFs(ctx.id))`) and the main entry
+(`ctx.provide(scratchFs(ctx.id), …)`) must derive the same id. That is read from the SDK types, not
+executed in the real app: if a host ever assigned different ids per process, the bridge would reject
+again. The previous failure (a hard-coded npm name) is gone.
 
 ## 22. Nothing has been verified in the real app
 

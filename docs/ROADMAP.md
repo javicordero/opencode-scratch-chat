@@ -1,6 +1,6 @@
 # Roadmap
 
-The phases come from the port plan: `C:\Users\Usuario\Desktop\opencode-rune-plugins\PORT-V2.md`
+The phases come from the port plan: `C:\Users\someone\Desktop\opencode-rune-plugins\PORT-V2.md`
 (outside this repository; §6 holds the acceptance criteria this table refers to). Status is what
 this repository can show, not what is intended, and every build or test result belongs to
 [Verification](#verification) below.

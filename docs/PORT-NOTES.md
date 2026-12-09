@@ -47,9 +47,9 @@ integration, because V2 offers another one. Percentages and LOC come from the po
 
 ## What the port adds
 
-- An Ipc contract (`ScratchFs`, id `opencode-scratch-chat.fs`) that did not exist, with
-  absolute-path-only inputs and explicit failure by throwing. The id follows the host's rule for a
-  GUI-only package; see [LIMITATIONS.md](LIMITATIONS.md) §21.
+- An Ipc contract (`ScratchFs`, id `<ctx.id>.fs`) that did not exist, with
+  absolute-path-only inputs and explicit failure by throwing. The id follows the host's rule for the
+  runtime plugin id; see [LIMITATIONS.md](LIMITATIONS.md) §21.
 - `git init` in the main process for the root, because `vcs.init` cannot distinguish "already a
   repository" from "inside another repository".
 - A no-overwrite copy (`force: false, errorOnExist: true`) and a `removeTree` that refuses a

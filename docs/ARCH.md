@@ -7,7 +7,7 @@ on this machine; **[unverified]** assumed and to be confirmed against a running 
 results live in [ROADMAP §Verification](ROADMAP.md#verification).
 
 The work plan behind this port lives outside this repository, in
-`C:\Users\Usuario\Desktop\opencode-rune-plugins\PORT-V2.md`. That file is the source for API
+`C:\Users\someone\Desktop\opencode-rune-plugins\PORT-V2.md`. That file is the source for API
 equivalences, gaps and phase criteria; this document records the resulting design.
 
 ## 1. What the plugin is
@@ -55,19 +55,21 @@ export default Plugin.define({
 - **Two process worlds.** `node:fs` and `node:child_process` are inert placeholders in a window;
   `solid-js` and the window UI modules are placeholders in the main process.
 - **The id is the host's.** `Plugin.define` declares no id; the host uses the server plugin's id as
-  `ctx.id`. A GUI-only package has no server half, so that id is the npm package name,
-  `opencode-scratch-chat`.
+  `ctx.id`. A GUI-only package has no server half, so the id comes from how it is installed: the
+  plugin directory's name (`local` for the documented `./plugins/local`), or the package name when
+  the host resolves a `package.json`.
 
 ### The Ipc id
 
 The desktop main process accepts an Ipc id only when it equals the plugin's id or starts with
-`<pluginId>.` (`packages/desktop/src/main/plugin/host.ts:750`). The port therefore declares
-`ScratchFs` as **`opencode-scratch-chat.fs`**. **[verified in code, not executed]**
+`<pluginId>.` (`packages/desktop/src/main/plugin/host.ts:750`), and `Ipc.define` keeps the id
+verbatim: a relative id is not namespaced. `ctx.id` is on both `SetupContext` and `MainContext`
+(`BaseContext`), so `src/shared/ipc.ts` derives the token from it: `scratchFs(ctx.id)` is
+**`<ctx.id>.fs`**. **[verified in code, not executed]**
 
-Consequence: the id is hard-coded, while `ctx.id` follows the package name. Renaming the package (or
-publishing it under another name) silently stops `main` from registering the Ipc, and every
-filesystem call then rejects. The name is part of the contract; see
-[LIMITATIONS.md](LIMITATIONS.md) §22.
+Consequence: the id follows the install's runtime plugin id instead of the npm package name, so
+renaming the package or the plugin directory no longer breaks the bridge. The window and main halves
+must derive it from the same `ctx.id`; see [LIMITATIONS.md](LIMITATIONS.md) §21.
 
 ## 3. Layers
 
@@ -105,20 +107,22 @@ mkdir**, and the only tree-creating HTTP call (`POST /api/experimental/fs/write`
 directory. So the plugin defines its own Ipc contract and implements it in `main`:
 
 ```ts
-export const ScratchFs = Ipc.define({
-  id: "opencode-scratch-chat.fs",
-  methods: {
-    localAppData: { output: Schema.String },
-    exists: { input: Schema.Struct({ path: Schema.String }), output: Schema.Boolean },
-    isDirectory: { … }, mkdirs: { … }, copyTree: { … }, removeTree: { … }, gitInit: { … },
-  },
-})
+export function scratchFs(pluginId: string) {
+  return Ipc.define({
+    id: `${pluginId}.fs`,
+    methods: {
+      localAppData: { output: Schema.String },
+      exists: { input: Schema.Struct({ path: Schema.String }), output: Schema.Boolean },
+      isDirectory: { … }, mkdirs: { … }, copyTree: { … }, removeTree: { … }, gitInit: { … },
+    },
+  })
+}
 ```
 
-**[in repo]** in `src/shared/ipc.ts`; the main entry registers it with `ctx.provide(ScratchFs, {...})`
-and the bridge calls `ctx.main(ScratchFs)`. Per the SDK, a window call waits for `main` and rejects
-when it cannot answer — on the web, while `main` is off or failed, or when a method throws.
-**[verified]** (`context.ts`, `main`).
+**[in repo]** in `src/shared/ipc.ts`; the main entry registers it with
+`ctx.provide(scratchFs(ctx.id), {...})` and the bridge calls `ctx.main(scratchFs(ctx.id))`. Per the
+SDK, a window call waits for `main` and rejects when it cannot answer — on the web, while `main` is
+off or failed, or when a method throws. **[verified]** (`context.ts`, `main`).
 
 Realisation choices in `src/main/` **[in repo]**, tested in `test/main-fs.test.ts`:
 
@@ -165,7 +169,7 @@ export const stores = { prefs: Store.global(SettingsSchema, initial) }
 | Command `settings` (`mod+alt+comma`) | `ctx.layout.settings("settings")`. |
 | Slot `session.header` | A compact icon button for *Convert to Project* while the routed session is inside the root and idle. |
 | Slot `session.location.menu` | *Copy path* and *Convert to Project* rows for the conversation's directory. |
-| Slot `window.bottom` | A strip shown only while the root is unset, with a button to the settings page. |
+| Slot `window.bottom` | A strip shown only when the root check fails, with the reason (code and path) and a button to the settings page. |
 | `SettingsPage` id `settings` | Root folder, show-actions switch, default project folder, shortcuts. |
 | Dialogs | The host's own dialog and fields, driven by `ui/dialog-model.ts` (pure form state and validation). |
 | `icons.scratch` | One declarative SVG, registered before setup. |
@@ -207,6 +211,15 @@ Choices the port made on its own, each reversible and each with its reason:
 5. **`ToastPort` as a subset**: `info` maps to the host's `default` variant; the port does not expose
    the `loading` variant or the handle (`dismiss`/update). The flows are short and report one
    outcome, so a handle would be unused.
+6. **The root is created on first use, explicit or default**: `ensureRoot` runs the recursive
+   `mkdirs` for a configured `settings.root` that is missing too, so a path that appears later
+   starts working without clearing the setting. The default root is persisted only after its folder
+   exists: a failed creation never leaves a stored root later runs would trust. A failure keeps its
+   code and path (`path.notWritable` + root, `git.failed` + root) for the bottom strip, and the
+   check is shared while in flight so concurrent callers do not race `git init`. An explicit root is
+   never rewritten: when it cannot be created, the toast names the path and says to check
+   permissions or change the root in Settings (`error.path.notWritable.withPath`), and
+   `settings.root` keeps the user's value.
 
 ## 9. Verified against assumed
 

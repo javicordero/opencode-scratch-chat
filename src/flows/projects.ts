@@ -32,6 +32,9 @@ export interface ProjectCreated {
   readonly directory: string
   readonly git: boolean
   readonly warning?: string
+  // The real reason git could not be initialized (git's output, or the spawn error), when there
+  // is one. The toast prefers it over the generic catalog copy.
+  readonly warningDetail?: string
 }
 
 export interface Projects {
@@ -51,7 +54,9 @@ export function createProjects(deps: ProjectsDeps): Projects {
   const sessions: SessionsPort = deps.sessions
   const clients: ClientPorts = deps.clients
 
-  function safeSettings(): { location?: string | null } {
+  // Structural, not the full Settings: this flow only reads these three, and it must keep
+  // working whether or not the settings shape carries `initGit` yet.
+  function safeSettings(): { root?: string | null; location?: string | null; initGit?: boolean } {
     try {
       const current = settingsPort.settings()
       return current && typeof current === "object" ? current : {}
@@ -60,10 +65,28 @@ export function createProjects(deps: ProjectsDeps): Projects {
     }
   }
 
-  // Suggested destination for new projects: the saved choice, else a default under LOCALAPPDATA.
-  // The default is never persisted; only the settings page writes `location`.
+  // The configured root, when it is a real folder the dialog can start from. A relative or
+  // wildcard path is rejected by the shared validator, and an unreadable or missing one reads as
+  // absent: the dialog then falls back instead of opening on a path it cannot use.
+  async function usableRoot(root: string | null | undefined): Promise<string | null> {
+    if (typeof root !== "string" || root.trim() === "") return null
+    const valid = validateDirectory(root)
+    if (!valid.ok) return null
+    try {
+      return (await fs.isDirectory(valid.value)) ? valid.value : null
+    } catch {
+      return null
+    }
+  }
+
+  // Suggested destination for new projects: the configured root when it is usable, else the
+  // saved choice, else a default under LOCALAPPDATA. The default is never persisted; only the
+  // settings page writes `root` (and, in older data, `location`).
   async function defaultLocation(): Promise<string | null> {
-    const saved: string | null | undefined = safeSettings().location
+    const current = safeSettings()
+    const root = await usableRoot(current.root)
+    if (root) return root
+    const saved: string | null | undefined = current.location
     if (saved) return saved
     const base: string = await fs.localAppData()
     if (!base) return null
@@ -104,10 +127,10 @@ export function createProjects(deps: ProjectsDeps): Projects {
     return ok({ directory, exists })
   }
 
-  // Creates exactly one new folder under an existing parent, initializes its repository (the
-  // server's `vcs.init`, so no shell and its vcs cache stays right), then opens the draft.
-  // A repository that cannot be made costs the folder nothing: the project still opens and the
-  // caller says it has no Git.
+  // Creates exactly one new folder under an existing parent, initializes its repository, then
+  // opens the draft. Git runs locally in the folder first (no shell); the server's `vcs.init` is
+  // the fallback because it also registers the project. A repository that cannot be made costs
+  // the folder nothing: the project still opens and the caller says why it has no Git.
   async function create(
     input: { name: string; location: string },
   ): Promise<Result<ProjectCreated>> {
@@ -124,18 +147,33 @@ export function createProjects(deps: ProjectsDeps): Projects {
 
     let git = false
     let warning: string | undefined
-    try {
-      const vcs = await clients.clientFor(server).vcsInit(directory)
-      if (vcs.ok) {
-        // "already" (409: the folder already sits inside a repository) is success here.
-        git = true
-      } else {
-        // Non-blocking: the folder and its draft are what the user asked for. The code rides
-        // back so the UI can say the project has no repository.
-        warning = vcs.code || "git.failed"
+    let warningDetail: string | undefined
+    // Off means off: no local git and no server vcs call, and no warning either (the user asked
+    // for it). Anything but an explicit false keeps the default of initializing.
+    if (safeSettings().initGit !== false) {
+      let localDetail: string | undefined
+      try {
+        git = await fs.gitInit(directory)
+      } catch (cause) {
+        localDetail = cause instanceof Error ? cause.message : String(cause)
       }
-    } catch {
-      warning = "git.failed"
+      if (!git) {
+        try {
+          const vcs = await clients.clientFor(server).vcsInit(directory)
+          if (vcs.ok) {
+            // "already" (409: the folder already sits inside a repository) is success here.
+            git = true
+          } else {
+            // Non-blocking: the folder and its draft are what the user asked for. The local
+            // message says more (git missing, git's output) than the server's code.
+            warning = "git.failed"
+            warningDetail = localDetail || vcs.detail || vcs.code
+          }
+        } catch (cause) {
+          warning = "git.failed"
+          warningDetail = localDetail || (cause instanceof Error ? cause.message : undefined)
+        }
+      }
     }
 
     try {
@@ -144,7 +182,12 @@ export function createProjects(deps: ProjectsDeps): Projects {
       // The folder exists; a host refusal to open a tab must not look like a failed create.
     }
 
-    return ok(warning === undefined ? { directory, git } : { directory, git, warning })
+    if (warning === undefined) return ok({ directory, git })
+    return ok(
+      warningDetail === undefined
+        ? { directory, git, warning }
+        : { directory, git, warning, warningDetail },
+    )
   }
 
   return { defaultLocation, checkTarget, create }

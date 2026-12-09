@@ -7,24 +7,58 @@ each conversation works in its own directory. A second flow promotes a conversat
 project folder, and a third starts a real project anywhere.
 
 > **Status: implemented, not published, not yet run in the app.** The entry, the three flows, the
-> host adapters and the UI are in the tree; the bundle builds (47 KB, CommonJS) and the unit suite
-> passes. What is and is not verified is in [`STATUS.md`](STATUS.md) and
-> [docs/ROADMAP.md §Verification](docs/ROADMAP.md#verification); the manual script is
+> host adapters and the UI are in the tree and the build and the unit suite are green. What is and is
+> not verified — and the numbers — is in [`STATUS.md`](STATUS.md), with the run record in
+> [docs/ROADMAP.md §Verification](docs/ROADMAP.md#verification) and the manual script in
 > [docs/VALIDATION.md](docs/VALIDATION.md).
 
 ## What it does
 
 - **New scratch session.** Creates `<root>\<YYYY-MM-DD>-<slug>` (a folder name from the date and the
   first prompt), makes sure the root and its single `.git` exist, registers the folder as a project
-  and opens a new chat there. No dialog. Command `mod+shift+n`.
+  and opens a new chat there. No dialog.
 - **New project.** A dialog with a name and a location: one folder under an existing parent, a
-  `git init` in it, the project registered and a new empty chat opened inside. Command `mod+alt+n`.
+  `git init` in it, the project registered and a new empty chat opened inside.
 - **Convert to Project.** Copies the open scratch chat into a folder of its own, initialises a
   repository there and moves the session into it. The session id and history stay; the source folder
-  is never deleted. In the conversation header, in its location menu, and on `mod+shift+c`.
-- **Settings page.** Root folder, the default project folder, whether the conversation actions are
-  offered, and the shortcuts; `mod+alt+comma` or the command palette.
+  is never deleted.
+- **Adopt into workspace.** Moves a conversation that was started at the root itself into a folder of
+  its own, keeping its id and history.
 - English and Spanish catalogs, and a strip under the window while the root is still unset.
+
+## Surfaces
+
+Everything below is registered from the plugin's window setup; ids are prefixed by the host with the
+plugin's own id.
+
+| Surface | What it is |
+| --- | --- |
+| Titlebar item *New scratch session* | Icon `prompt`, tooltip with its shortcut; same action as the `new` command. |
+| Titlebar item *New project* | Icon `grid-plus`, tooltip with its shortcut; opens the project dialog, like the `project` command. |
+| Composer pill *Convert to Project…* | Above the composer, only for a scratch chat inside the root that is not working. |
+| Composer pill *Adopt into workspace…* | Same place, for a routed conversation that sits at the root itself. |
+| Palette commands | `new`, `project`, `convert`, `adopt`, `delete` and `settings`, each in the "Scratch Chats" group. |
+| Conversation location menu | *Copy path* for the conversation's directory. |
+| Settings page | Root folder, show-actions switch, default project folder, and the shortcuts shown for reference. |
+| Window strip | Shown only while the root is not configured, with a button to the settings page. |
+
+## Shortcuts
+
+| Action | Default | Windows | Rebindable |
+| --- | --- | --- | --- |
+| New scratch session | `mod+alt+shift+n` | `Ctrl+Alt+Shift+N` | Yes |
+| New project | `mod+alt+shift+m` | `Ctrl+Alt+Shift+M` | Yes |
+| Convert to Project | `mod+shift+c` | `Ctrl+Shift+C` | Yes |
+| Adopt into workspace | `mod+shift+e` | `Ctrl+Shift+E` | Yes |
+| Settings, delete | none | none | Yes |
+
+Change or clear them in **Settings › Shortcuts** of the host. The host persists the chords in its own
+`settings.v3`, not in `opencode.json`; the plugin only declares the default `Command.bind` strings
+and reads the effective chord back for its tooltips.
+
+`Ctrl+Alt` is **AltGr** on Windows keyboards, and the input composer consumes the letter before the
+shortcut sees it, so a `ctrl+alt` chord cannot be relied on there (observed in Rune). Every default
+uses `Ctrl+Alt+Shift` or `Ctrl+Shift` for that reason.
 
 ## Requirements
 
@@ -106,8 +140,8 @@ src/
   main/              main-process code behind Ipc: node:fs and git (no SDK UI imports)
   host/              adapters over ctx: the `prefs` store and the bridge
   flows/             workspaces, projects, convert
-  ui/                commands, slots, dialogs + form model, settings, strip, catalogs, styles, icons,
-                     keybinds, display formatting
+  ui/                titlebar pills, composer pill, commands, slots, dialogs + form model, settings,
+                     strip, catalogs, styles, icons, keybinds, display formatting
 test/                node:test suites for the pure layers
 docs/                architecture, limitations, roadmap, port notes, validation script
 ```
@@ -134,7 +168,10 @@ Layers and the reason for each boundary: [docs/ARCH.md](docs/ARCH.md).
 - [docs/ROADMAP.md](docs/ROADMAP.md) — phases, their status and the verification record.
 - [docs/PORT-NOTES.md](docs/PORT-NOTES.md) — what was reused from the Rune plugin and what was
   rewritten.
+- [docs/PARITY.md](docs/PARITY.md) — row-by-row Rune ↔ V2 parity: identical, adapted, partial and
+  impossible.
 - [docs/VALIDATION.md](docs/VALIDATION.md) — the manual script for proving the port in the app.
+- [STATUS.md](STATUS.md) — what is verified, what is not, and the decisions taken without the user.
 - [CHANGELOG.md](CHANGELOG.md) — release notes.
 
 ## License

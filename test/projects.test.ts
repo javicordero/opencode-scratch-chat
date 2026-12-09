@@ -9,6 +9,7 @@ import type {
   ScratchFsPort,
   SessionClientPort,
   SessionsPort,
+  Settings,
 } from "../src/shared/types.ts"
 
 // In-memory doubles for fs, settings, draft, sessions and the session client.
@@ -19,22 +20,42 @@ const DEFAULT_PARENT = joinPath(BASE, "Scratch-Chat-Projects")
 interface FsState {
   base: string
   existing: Set<string>
+  // Paths that exist but are files, so isDirectory answers false.
+  files: Set<string>
   deny: Set<string>
+  // Paths whose fs call rejects, as an unloaded Ipc or a Node error would.
+  throwing: Set<string>
   mkdirs: string[]
+  // What gitInit does: succeed, resolve false, or reject with gitMessage.
+  gitOutcome: "ok" | "false" | "throw"
+  gitMessage: string
+  // Every directory gitInit was called with, in order.
+  gitCalls: string[]
 }
 
 function makeFs(init: Partial<FsState> = {}): { fs: ScratchFsPort; state: FsState } {
   const state: FsState = {
     base: BASE,
     existing: new Set<string>(),
+    files: new Set<string>(),
     deny: new Set<string>(),
+    throwing: new Set<string>(),
     mkdirs: [],
+    gitOutcome: "ok",
+    gitMessage: "fatal: could not create work tree",
+    gitCalls: [],
     ...init,
   }
   const fs: ScratchFsPort = {
     localAppData: async (): Promise<string> => state.base,
-    exists: async (path: string): Promise<boolean> => state.existing.has(path),
-    isDirectory: async (path: string): Promise<boolean> => state.existing.has(path),
+    exists: async (path: string): Promise<boolean> => {
+      if (state.throwing.has(path)) throw new Error('Ipc "local.fs" is unavailable: failed')
+      return state.existing.has(path)
+    },
+    isDirectory: async (path: string): Promise<boolean> => {
+      if (state.throwing.has(path)) throw new Error('Ipc "local.fs" is unavailable: failed')
+      return state.existing.has(path) && !state.files.has(path)
+    },
     mkdirs: async (path: string): Promise<boolean> => {
       state.mkdirs.push(path)
       if (state.deny.has(path)) return false
@@ -43,7 +64,12 @@ function makeFs(init: Partial<FsState> = {}): { fs: ScratchFsPort; state: FsStat
     },
     copyTree: async (): Promise<boolean> => true,
     removeTree: async (): Promise<boolean> => true,
-    gitInit: async (): Promise<boolean> => true,
+    removeTreeChecked: async (): Promise<boolean> => true,
+    gitInit: async (path: string): Promise<boolean> => {
+      state.gitCalls.push(path)
+      if (state.gitOutcome === "throw") throw new Error(state.gitMessage)
+      return state.gitOutcome === "ok"
+    },
   }
   return { fs, state }
 }
@@ -64,6 +90,9 @@ function makeClients(
     },
     sessionGet: async () => fail("not.used"),
     sessionMove: async () => fail("not.used"),
+    sessionRemove: async () => fail("not.used"),
+    projectList: async () => ok<readonly { id: string; canonical: string; name: string }[]>([]),
+    projectUpdate: async () => ok<null>(null),
   }
   const clients: ClientPorts = { clientFor: () => client }
   return { clients, calls }
@@ -91,9 +120,12 @@ function makeSessions(primary: string | undefined): SessionsPort {
   }
 }
 
-function settingsPort(location: string | null) {
+// `initGit` may or may not be part of Settings yet (another worker adds it), so the object is
+// asserted: the flow reads it structurally and treats anything but false as the default.
+function settingsPort(location: string | null, initGit?: boolean, root: string | null = null) {
+  const values = { root, location, initGit }
   return {
-    settings: () => ({ root: null, showActions: true, location }),
+    settings: () => values as Settings,
     update: (): void => {},
   }
 }
@@ -107,6 +139,8 @@ function expectCode(result: Result<unknown>, expected: string): void {
 function make(overrides: {
   fsState?: Partial<FsState>
   location?: string | null
+  root?: string | null
+  initGit?: boolean
   primary?: string | undefined
   vcs?: (directory: string) => Promise<Result<"initialized" | "already">>
 } = {}) {
@@ -118,7 +152,11 @@ function make(overrides: {
   )
   const projects = createProjects({
     fs,
-    settings: settingsPort(overrides.location === undefined ? null : overrides.location),
+    settings: settingsPort(
+      overrides.location === undefined ? null : overrides.location,
+      overrides.initGit,
+      overrides.root === undefined ? null : overrides.root,
+    ),
     draft: draft.port,
     sessions: makeSessions(primary),
     clients,
@@ -133,6 +171,32 @@ test("defaultLocation: the saved choice wins, else a default under localAppData"
   assert.strictEqual(await make().projects.defaultLocation(), DEFAULT_PARENT)
   const noBase = make({ fsState: { base: "" } })
   assert.strictEqual(await noBase.projects.defaultLocation(), null)
+})
+
+test("defaultLocation: a usable root wins over the saved choice", async () => {
+  const root = joinPath(BASE, "Downloads")
+  const saved = joinPath(BASE, "Elsewhere Projects")
+  const withRoot = make({ root, location: saved, fsState: { existing: new Set([root]) } })
+  assert.strictEqual(await withRoot.projects.defaultLocation(), root)
+})
+
+test("defaultLocation: a missing, unreadable, file or invalid root falls back", async () => {
+  const root = joinPath(BASE, "Downloads")
+  const saved = joinPath(BASE, "Elsewhere Projects")
+
+  // Missing from the disk: the saved choice (then the default) still answers.
+  assert.strictEqual(await make({ root, location: saved }).projects.defaultLocation(), saved)
+  // Present but a file, not a folder.
+  const asFile = make({
+    root,
+    fsState: { existing: new Set([root]), files: new Set([root]) },
+  })
+  assert.strictEqual(await asFile.projects.defaultLocation(), DEFAULT_PARENT)
+  // The fs call rejects (an unloaded Ipc): the fallback is kept, nothing throws.
+  const unreadable = make({ root, fsState: { throwing: new Set([root]) } })
+  assert.strictEqual(await unreadable.projects.defaultLocation(), DEFAULT_PARENT)
+  // Not an absolute path: the shared validator rejects it before the disk.
+  assert.strictEqual(await make({ root: "Downloads" }).projects.defaultLocation(), DEFAULT_PARENT)
 })
 
 test("checkTarget: creates the built-in default parent and reports a free folder", async () => {
@@ -186,12 +250,15 @@ test("create: makes the folder, initializes git and opens the draft with an empt
   assert.strictEqual(made.value.git, true)
   assert.strictEqual(made.value.warning, undefined)
   assert.ok(fsState.existing.has(directory), "the project folder was not created")
-  assert.deepStrictEqual(calls.vcsInit, [directory])
+  assert.deepStrictEqual(fsState.gitCalls, [directory], "local git runs in the new folder")
+  assert.deepStrictEqual(calls.vcsInit, [], "the server is not asked when local git worked")
   assert.deepStrictEqual(draft.opened, [{ server: "srv-1", directory, prompt: "" }])
 })
 
-test("create: a failed git init is non-blocking and rides back as a warning", async () => {
+test("create: a double git failure is non-blocking and carries the real local reason", async () => {
+  const message = "Git is not installed or not on PATH (git init in " + joinPath(DEFAULT_PARENT, "demo") + ")"
   const { projects, fsState, draft } = make({
+    fsState: { gitOutcome: "throw", gitMessage: message },
     vcs: async () => fail("git.missing", "git not found"),
   })
   const directory = joinPath(DEFAULT_PARENT, "demo")
@@ -200,28 +267,56 @@ test("create: a failed git init is non-blocking and rides back as a warning", as
   assert.ok(made.ok, "expected ok, got " + JSON.stringify(made))
   if (!made.ok) return
   assert.strictEqual(made.value.git, false)
-  assert.strictEqual(made.value.warning, "git.missing")
+  assert.strictEqual(made.value.warning, "git.failed")
+  assert.strictEqual(made.value.warningDetail, message)
   assert.ok(fsState.existing.has(directory), "the folder was rolled back")
   assert.deepStrictEqual(draft.opened, [{ server: "srv-1", directory, prompt: "" }])
 })
 
-test("create: vcs conflict (409, already a repo) is success, not a warning", async () => {
-  const { projects } = make({ vcs: async () => ok<"initialized" | "already">("already") })
+test("create: the server vcs init succeeds after a local failure (already a repo is success)", async () => {
+  const { projects, fsState, draft, calls } = make({
+    fsState: { gitOutcome: "false" },
+    vcs: async () => ok<"initialized" | "already">("already"),
+  })
+  const directory = joinPath(DEFAULT_PARENT, "demo")
+
   const made = await projects.create({ name: "demo", location: DEFAULT_PARENT })
   assert.ok(made.ok, "expected ok, got " + JSON.stringify(made))
   if (!made.ok) return
   assert.strictEqual(made.value.git, true)
   assert.strictEqual(made.value.warning, undefined)
+  assert.deepStrictEqual(fsState.gitCalls, [directory])
+  assert.deepStrictEqual(calls.vcsInit, [directory])
+  assert.strictEqual(draft.opened.length, 1)
 })
 
-test("create: a vcs conflict code returned as a failure stays non-blocking", async () => {
-  const { projects, draft } = make({ vcs: async () => fail("vcs.conflict") })
+test("create: a server failure after a local false uses the server code as detail", async () => {
+  const { projects, draft } = make({
+    fsState: { gitOutcome: "false" },
+    vcs: async () => fail("vcs.conflict"),
+  })
   const made = await projects.create({ name: "demo", location: DEFAULT_PARENT })
   assert.ok(made.ok, "expected ok, got " + JSON.stringify(made))
   if (!made.ok) return
   assert.strictEqual(made.value.git, false)
-  assert.strictEqual(made.value.warning, "vcs.conflict")
+  assert.strictEqual(made.value.warning, "git.failed")
+  assert.strictEqual(made.value.warningDetail, "vcs.conflict")
   assert.strictEqual(draft.opened.length, 1)
+})
+
+test("create: initGit=false skips local git and the server vcs, with no warning", async () => {
+  const { projects, fsState, draft, calls } = make({ initGit: false })
+  const directory = joinPath(DEFAULT_PARENT, "demo")
+
+  const made = await projects.create({ name: "demo", location: DEFAULT_PARENT })
+  assert.ok(made.ok, "expected ok, got " + JSON.stringify(made))
+  if (!made.ok) return
+  assert.strictEqual(made.value.git, false)
+  assert.strictEqual(made.value.warning, undefined)
+  assert.deepStrictEqual(fsState.gitCalls, [])
+  assert.deepStrictEqual(calls.vcsInit, [])
+  assert.ok(fsState.existing.has(directory), "the folder was not created")
+  assert.deepStrictEqual(draft.opened, [{ server: "srv-1", directory, prompt: "" }])
 })
 
 test("create: an existing folder is name.exists and is not touched", async () => {
@@ -231,6 +326,7 @@ test("create: an existing folder is name.exists and is not touched", async () =>
   })
   expectCode(await projects.create({ name: "demo", location: DEFAULT_PARENT }), "name.exists")
   assert.strictEqual(fsState.mkdirs.includes(directory), false)
+  assert.deepStrictEqual(fsState.gitCalls, [])
   assert.deepStrictEqual(calls.vcsInit, [])
 })
 
@@ -249,5 +345,76 @@ test("create: without a primary server nothing is created", async () => {
   })
   expectCode(await projects.create({ name: "demo", location: DEFAULT_PARENT }), "server.unavailable")
   assert.deepStrictEqual(fsState.mkdirs, [])
+  assert.deepStrictEqual(fsState.gitCalls, [])
   assert.deepStrictEqual(draft.opened, [])
+})
+
+// The exact dialog case: name "asfa", location the user's Desktop.
+const DESKTOP = "C:\\Users\\someone\\Desktop"
+
+test("checkTarget/create: asfa under the Desktop makes Desktop\\asfa", async () => {
+  const directory = joinPath(DESKTOP, "asfa")
+  const { projects, fsState, draft } = make({ fsState: { existing: new Set([DESKTOP]) } })
+
+  const target = await projects.checkTarget({ name: "asfa", location: DESKTOP })
+  assert.ok(target.ok, "expected ok, got " + JSON.stringify(target))
+  if (!target.ok) return
+  assert.strictEqual(target.value.directory, directory)
+  assert.strictEqual(target.value.exists, false)
+
+  const made = await projects.create({ name: "asfa", location: DESKTOP })
+  assert.ok(made.ok, "expected ok, got " + JSON.stringify(made))
+  if (!made.ok) return
+  assert.strictEqual(made.value.directory, directory)
+  assert.strictEqual(made.value.git, true)
+  assert.ok(fsState.existing.has(directory), "the project folder was not created")
+  assert.deepStrictEqual(fsState.gitCalls, [directory])
+  assert.deepStrictEqual(draft.opened, [{ server: "srv-1", directory, prompt: "" }])
+})
+
+test("create: an asfa folder already on the Desktop is name.exists", async () => {
+  const directory = joinPath(DESKTOP, "asfa")
+  const { projects, fsState, calls } = make({
+    fsState: { existing: new Set([DESKTOP, directory]) },
+  })
+
+  const target = await projects.checkTarget({ name: "asfa", location: DESKTOP })
+  assert.ok(target.ok)
+  if (!target.ok) return
+  assert.strictEqual(target.value.exists, true)
+
+  expectCode(await projects.create({ name: "asfa", location: DESKTOP }), "name.exists")
+  assert.strictEqual(fsState.mkdirs.includes(directory), false)
+  assert.deepStrictEqual(fsState.gitCalls, [])
+  assert.deepStrictEqual(calls.vcsInit, [])
+})
+
+test("create: a name with spaces becomes one folder", async () => {
+  const directory = joinPath(DEFAULT_PARENT, "my project")
+  const { projects, fsState } = make({ fsState: { existing: new Set([DEFAULT_PARENT]) } })
+
+  const made = await projects.create({ name: "my project", location: DEFAULT_PARENT })
+  assert.ok(made.ok, "expected ok, got " + JSON.stringify(made))
+  if (!made.ok) return
+  assert.strictEqual(made.value.directory, directory)
+  assert.ok(fsState.existing.has(directory))
+})
+
+test("create: a folder that cannot be written is path.notWritable", async () => {
+  const directory = joinPath(DESKTOP, "asfa")
+  const { projects, fsState } = make({
+    fsState: { existing: new Set([DESKTOP]), deny: new Set([directory]) },
+  })
+
+  expectCode(await projects.create({ name: "asfa", location: DESKTOP }), "path.notWritable")
+  assert.strictEqual(fsState.existing.has(directory), false)
+})
+
+test("checkTarget: an unavailable fs Ipc rejects; the dialog owns the message", async () => {
+  // The flow does not swallow a dead bridge: src/ui/dialogs.tsx maps the rejection to copy.
+  const { projects } = make({ fsState: { throwing: new Set([DESKTOP]) } })
+  await assert.rejects(
+    projects.checkTarget({ name: "asfa", location: DESKTOP }),
+    /Ipc "local\.fs" is unavailable/,
+  )
 })

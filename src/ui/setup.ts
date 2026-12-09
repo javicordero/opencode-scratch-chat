@@ -5,6 +5,7 @@ import type { createWorkspaces } from "../flows/workspaces.ts"
 import type { Bridge } from "../host/bridge.ts"
 import type { SettingsPort } from "../shared/types.ts"
 import { registerCommands } from "./commands.ts"
+import { registerComposerPill } from "./composer-pill.tsx"
 import { settingsPage } from "./settings.tsx"
 import { registerSlots } from "./slots.tsx"
 import { styles } from "./styles.ts"
@@ -35,11 +36,21 @@ export function registerUi<D>(
     settings: deps.settings,
     bridge: deps.bridge,
   })
+  registerComposerPill(ctx, {
+    convert: deps.convert,
+    workspaces: deps.workspaces,
+    settings: deps.settings,
+    bridge: deps.bridge,
+  })
   registerSlots(ctx, {
     workspaces: deps.workspaces,
     convert: deps.convert,
     settings: deps.settings,
     sessions: deps.bridge.sessions,
   })
-  registerWindowBottom(ctx, { settings: deps.settings })
+  registerWindowBottom(ctx, {
+    settings: deps.settings,
+    workspaces: deps.workspaces,
+    projects: deps.projects,
+  })
 }
