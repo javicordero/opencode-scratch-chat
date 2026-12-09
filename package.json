@@ -1,0 +1,38 @@
+{
+  "name": "opencode-scratch-chat",
+  "version": "0.1.0",
+  "description": "OpenCode GUI plugin for scratch chat sessions.",
+  "keywords": [
+    "opencode",
+    "plugin",
+    "scratch",
+    "sessions"
+  ],
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    "./gui-experimental": "./dist/gui-experimental.cjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "2.4.6",
+    "@types/node": "24.12.2",
+    "effect": "4.1.0",
+    "solid-js": "1.9.17",
+    "typescript": "7.0.2",
+    "vite": "7.3.7",
+    "vite-plugin-solid": "2.11.10"
+  }
+}
