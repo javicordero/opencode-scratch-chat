@@ -2,34 +2,45 @@
 
 [English](README.md) · Español
 
-Un plugin de interfaz para **OpenCode Desktop V2** que convierte "empezar una conversación scratch"
-en un clic. Cada chat de pruebas tiene su propia carpeta dentro de una única raíz de trabajo con un
-solo `.git`, así que la app muestra un proyecto ("Scratch Chats") mientras cada conversación trabaja
-en su propio directorio. El mismo plugin convierte una conversación en una carpeta de proyecto real,
-mueve a su propia carpeta una conversación que vive en la raíz y crea un proyecto nuevo en cualquier
-sitio.
+Un plugin de interfaz para **OpenCode Desktop V2** que inicia una conversación sin un proyecto
+propio y la convierte en uno cuando lo merece.
 
-Código y problemas: [javicordero/opencode-scratch-chat](https://github.com/javicordero/opencode-scratch-chat).
+Código y problemas: [javicordero/opencode-scratch-chat](https://github.com/javicordero/opencode-scratch-chat) · npm: [opencode-scratch-chat](https://www.npmjs.com/package/opencode-scratch-chat).
 
-> **Estado: implementado, sin publicar y aún sin ejecutar en la app.** La entrada, los flujos, los
-> adaptadores del host y la interfaz están en el árbol, y la compilación y la suite unitaria pasan. Lo
-> que está y no está verificado está en [`STATUS.md`](STATUS.md), con el registro de ejecución en
-> [`docs/ROADMAP.md` §Verification](docs/ROADMAP.md#verification) y el guion manual en
+> **Estado: implementado y publicado en npm, aún sin ejecutar en la app.** La entrada, los flujos,
+> los adaptadores del host y la interfaz están en el árbol, y la compilación y la suite unitaria
+> pasan. Lo que está y no está verificado está en [`STATUS.md`](STATUS.md), con el registro de
+> ejecución en [`docs/ROADMAP.md` §Verification](docs/ROADMAP.md#verification) y el guion manual en
 > [`docs/VALIDATION.md`](docs/VALIDATION.md).
+
+## Por qué Scratch Chat
+
+OpenCode está pensado alrededor de proyectos y, por defecto, exige uno para que el agente empiece
+una conversación. El flujo habitual era iterar en ChatGPT o Claude, preparar el prompt y trasladarlo
+a OpenCode. ¿Por qué no hacer todo el proceso directamente en OpenCode?
+
+Scratch Chat cubre ese hueco: un espacio de trabajo scratch compartido, una carpeta por conversación
+y una forma de convertir una conversación en proyecto sin perder contexto.
 
 ## Qué hace
 
-- **Nuevo chat scratch.** Crea `<raíz>\<AAAA-MM-DD>-<slug>` (la fecha local y un slug del primer
-  prompt), asegura que existan la raíz y su único `.git`, y abre un chat nuevo en esa carpeta. Sin
-  diálogo.
-- **Nuevo proyecto.** Un diálogo con nombre y ubicación: una carpeta dentro de una carpeta contenedora
-  existente, `git init` en ella y un chat nuevo vacío abierto dentro.
-- **Convertir en proyecto.** Copia el chat de pruebas abierto a una carpeta propia, inicializa allí un
+- **Nuevo chat scratch.** Crea `<raíz>\<AAAA-MM-DD>-<slug>` (la fecha local y un slug del prompt,
+  `chat` cuando no hay ninguno), asegura que existan la raíz y su único `.git`, y abre un chat nuevo
+  en esa carpeta. Sin diálogo. La app muestra la raíz como un único proyecto, **Scratch Chats**,
+  mientras cada conversación trabaja en su propio directorio.
+- **Nuevo proyecto.** Un diálogo con nombre y ubicación: una carpeta dentro de una carpeta
+  contenedora existente, `git init` en ella (activado por defecto; `vcs.init` del servidor como
+  alternativa) y un chat nuevo vacío abierto dentro.
+- **Convertir en proyecto.** Copia el chat scratch abierto a una carpeta propia, inicializa allí un
   repositorio y mueve la sesión. El id y el historial de la sesión se mantienen; la carpeta de origen
   nunca se borra.
 - **Convertir en proyecto… (adoptar).** Mueve a su propia carpeta una conversación que se había
   iniciado en la propia raíz, conservando id e historial.
 - Catálogos en inglés y español, y una franja bajo la ventana con las dos acciones de sesión.
+
+No todas las conversaciones necesitan convertirse en proyecto: los chats scratch siguen como
+carpetas dentro de la raíz compartida, y un proyecto se puede crear en cualquier momento. Scratch
+Chat es código abierto (MIT).
 
 ## Demo
 
@@ -62,19 +73,22 @@ la franja bajo la ventana.
 
 La píldora del compositor se oculta mientras la conversación está trabajando. El menú de ubicación de
 la conversación añade **Copiar ruta**, y la página de ajustes contiene la carpeta raíz, el interruptor
-de Git y las filas de atajos.
+de Git y las dos filas de atajos.
 
-Todos los atajos se pueden reasignar en **Ajustes › Atajos** del host. El host los guarda en su propio
-`settings.v3`, no en `opencode.json`. Los valores por defecto evitan `Ctrl+Alt`: en Windows es
-**AltGr** y el compositor se queda con la letra antes de que el atajo la vea.
+Las cuatro acciones tienen atajos por defecto, y todos se pueden reasignar o borrar en
+**Ajustes › Atajos** del host; las filas de la página de ajustes del plugin son solo informativas. El
+host los guarda en su propio `settings.v3`, no en `opencode.json`. Los valores por defecto usan `mod`
+(Ctrl en Windows) con un `shift` extra: en Windows `Ctrl+Alt` es **AltGr** y el compositor se queda
+con la letra antes de que el atajo la vea, así que el `shift` extra mantiene la combinación fuera del
+AltGr simple.
 
 ## Ajustes
 
 | Ajuste | Por defecto | Qué hace |
 | --- | --- | --- |
-| Carpeta raíz | `%LOCALAPPDATA%\Scratch Chat` | Dónde viven los chats de pruebas. Se crea al primer uso; cámbiala cuando quieras. |
+| Carpeta raíz | `%LOCALAPPDATA%\Scratch Chat` | Dónde viven los chats scratch. Se crea al primer uso; cámbiala cuando quieras. |
 | Inicializar Git en proyectos nuevos | Activado | Ejecuta `git init` cuando el flujo Nuevo proyecto crea una carpeta. Desactivado, la carpeta se crea sin repositorio. |
-| Filas de atajos | — | Solo informativas; cambia o borra las combinaciones en Ajustes › Atajos. |
+| Filas de atajos de Nuevo chat scratch y Convertir en proyecto | — | Solo informativas; cambia o borra las combinaciones en Ajustes › Atajos. |
 
 Estas preferencias viven en el almacén `prefs` del propio plugin, no en `opencode.json`.
 
@@ -90,9 +104,25 @@ Estas preferencias viven en el almacén `prefs` del propio plugin, no en `openco
 
 ## Instalación
 
-**npm:** `package.json` declara el paquete `opencode-scratch-chat` 1.0.0, pero todavía no hay nada
-publicado en npm, así que `npm install opencode-scratch-chat` devuelve un 404. Usa la instalación
-local de abajo hasta que se publique la primera versión.
+**npm:** [opencode-scratch-chat](https://www.npmjs.com/package/opencode-scratch-chat) 1.0.0 está
+publicado en npm:
+
+```powershell
+npm install opencode-scratch-chat
+```
+
+Después, añádelo a `%USERPROFILE%\.config\opencode\opencode.json` (la app lee `opencode.json(c)`,
+nunca `cli.json`):
+
+```json
+{
+  "plugins": ["opencode-scratch-chat"]
+}
+```
+
+Reinicia la app. **Ajustes › Extensiones › Plugins** lista el plugin y si se cargó.
+
+**Local, para desarrollo:** compila el bundle y apunta la app a la carpeta.
 
 1. Compila el bundle:
 
@@ -106,8 +136,7 @@ local de abajo hasta que se publique la primera versión.
 2. Copia el bundle a una carpeta de plugins local, por ejemplo
    `%USERPROFILE%\.config\opencode\plugins\local\gui-experimental.cjs`.
 
-3. Apunta la configuración de la app a esa carpeta en
-   `%USERPROFILE%\.config\opencode\opencode.json` (la app lee `opencode.json(c)`, nunca `cli.json`):
+3. Apunta la configuración de la app a esa carpeta:
 
    ```json
    {
@@ -119,23 +148,23 @@ local de abajo hasta que se publique la primera versión.
 
 4. Reinicia la app. **Ajustes › Extensiones › Plugins** lista el plugin y si se cargó.
 
-Un directorio de plugins local se resuelve a través de su `package.json` cuando tiene `name` y un mapa
-`exports` (este paquete exporta `./gui-experimental`); sin él, el host carga `gui-experimental.cjs` en
-la raíz del directorio. Para una prueba que no toque tu configuración real,
-[`docs/VALIDATION.md`](docs/VALIDATION.md) explica cómo apuntar `OPENCODE_CONFIG_DIR` a una raíz
-temporal.
+Un directorio de plugins local se resuelve a través de su `package.json` cuando tiene `name` y un
+mapa `exports` (este paquete exporta `./gui-experimental`); sin él, el host carga
+`gui-experimental.cjs` en la raíz del directorio. Para una prueba que no toque tu configuración
+real, [`docs/VALIDATION.md`](docs/VALIDATION.md) explica cómo apuntar `OPENCODE_CONFIG_DIR` a una
+raíz temporal.
 
 ## Cómo organiza tus archivos
 
 ```text
 %LOCALAPPDATA%\Scratch Chat\     <- raíz de trabajo (cambiable en Ajustes)
   .git\                          <- creado una vez, sin commits ni remoto
-  2026-12-08-mi-chat\            <- una conversación
+  2026-12-08-chat\               <- una conversación
   2026-12-08-chat-2\
 ```
 
-- El nombre de la carpeta es `<AAAA-MM-DD>-<slug>`: la fecha local y un slug del primer prompt, con
-  `-2`, `-3`… cuando el nombre ya existe.
+- El nombre de la carpeta es `<AAAA-MM-DD>-<slug>`: la fecha local y un slug del prompt (`chat`
+  cuando no hay ninguno), con `-2`, `-3`… cuando el nombre ya existe.
 - El plugin escribe **solo** `.git` y carpetas de conversaciones en la raíz: ni `AGENTS.md`, ni
   `.gitignore`, ni archivo marcador.
 - **Es una separación organizativa, no un sandbox de seguridad.** Una raíz implica un único árbol de

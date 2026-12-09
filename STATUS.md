@@ -18,6 +18,7 @@ Scratch Chat for OpenCode Desktop V2, release 1.0.0 (2026-12-09). Windows, Node 
 - **Git:** release `1.0.0` in one commit on `main`, pushed to the public
   [GitHub repository](https://github.com/javicordero/opencode-scratch-chat) (`origin`); 52 files in
   the release commit.
+- **npm:** `opencode-scratch-chat@1.0.0` is published on npm with the `latest` tag (2026-12-09).
 
 ## Rune parity
 
@@ -43,8 +44,6 @@ cost; the **2.4.5** app against the **2.4.6** SDK.
 
 ## Not done
 
-- **npm publishing:** the source repository is public, but nothing is on npm; `npm publish` is the
-  next phase.
 - **A sidebar of its own:** V2 exposes four slots and no sidebar; the substitute is the titlebar and
   the palette.
 - **Delete conversation:** dropped by decision; the command, its dialog and the pending-delete

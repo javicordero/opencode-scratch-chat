@@ -53,8 +53,9 @@ windows, the bundle's start-up cost, and the 2.4.5 app against the 2.4.6 SDK. Th
 2. **Delete conversation.** Closed: dropped by decision. Rune has it; this port has no command,
    dialog or pending-delete bookkeeping, and no phase plans it. Adopt is implemented. See
    [LIMITATIONS.md](LIMITATIONS.md) §12.
-3. **Root project rename.** Rune renamed the root to "Scratch Chats"; the port does not, and
-   `project.update` is the endpoint for it.
+3. **Root project rename.** Closed: done. Rune renamed the root to "Scratch Chats"; the port does
+   the same once per project through `project.list`/`project.update` (`src/flows/group.ts`,
+   `bookkeeping.renamed`), and the rename persists.
 4. **Two implementations.** Keeping Rune 1.x and this port alive in parallel means double bugs,
    double i18n and double tests; the plan (§10) asks for a freeze or a replacement.
 

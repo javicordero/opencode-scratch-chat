@@ -2,33 +2,44 @@
 
 English · [Español](README.es.md)
 
-A GUI plugin for **OpenCode Desktop V2** that turns "start a scratch conversation" into one click.
-Each scratch chat gets its own folder under a single workspace root that holds one `.git`, so the
-app shows one project ("Scratch Chats") while every conversation works in its own directory. The
-same plugin promotes a conversation into a real project folder, adopts a root conversation into one,
-and starts a new project anywhere.
+A GUI plugin for **OpenCode Desktop V2** that starts a conversation without a project of its own
+and turns it into one when it earns it.
 
-Source code and issues: [javicordero/opencode-scratch-chat](https://github.com/javicordero/opencode-scratch-chat).
+Source code and issues: [javicordero/opencode-scratch-chat](https://github.com/javicordero/opencode-scratch-chat) · npm: [opencode-scratch-chat](https://www.npmjs.com/package/opencode-scratch-chat).
 
-> **Status: implemented, not published, not yet run in the app.** The entry, the flows, the host
-> adapters and the UI are in the tree, and the build and the unit suite are green. What is and is not
-> verified is in [`STATUS.md`](STATUS.md), with the run record in
+> **Status: implemented and published on npm, not yet run in the app.** The entry, the flows, the
+> host adapters and the UI are in the tree, and the build and the unit suite are green. What is and
+> is not verified is in [`STATUS.md`](STATUS.md), with the run record in
 > [`docs/ROADMAP.md` §Verification](docs/ROADMAP.md#verification) and the manual script in
 > [`docs/VALIDATION.md`](docs/VALIDATION.md).
+
+## Why Scratch Chat
+
+OpenCode is built around projects, and by default it wants one before the agent can start a
+conversation. The usual workaround was to iterate in ChatGPT or Claude, craft the prompt, and then
+carry it into OpenCode. Why not do the whole process in OpenCode?
+
+Scratch Chat covers that gap: one shared scratch workspace, one folder per conversation, and a way
+to turn a conversation into a project without losing context.
 
 ## What it does
 
 - **New scratch chat.** Creates `<root>\<YYYY-MM-DD>-<slug>` (the local date and a slug of the
-  first prompt), makes sure the root and its single `.git` exist, and opens a new chat in that
-  folder. No dialog.
-- **New project.** A dialog with a name and a location: one folder under an existing parent, a
-  `git init` in it, and a new empty chat opened inside.
+  prompt, `chat` when there is none), makes sure the root and its single `.git` exist, and opens a
+  new chat in that folder. No dialog. The app shows the root as one project, **Scratch Chats**,
+  while every conversation works in its own directory.
+- **New Project.** A dialog with a name and a location: one folder under an existing parent, a
+  `git init` in it (on by default; the server's `vcs.init` is the fallback), and a new empty chat
+  opened inside.
 - **Convert to Project.** Copies the open scratch chat into a folder of its own, initialises a
   repository there and moves the session into it. The session id and history stay; the source
   folder is never deleted.
-- **Convert to project… (adopt).** Moves a conversation that was started at the root itself into a folder
-  of its own, keeping its id and history.
+- **Convert to project… (adopt).** Moves a conversation that was started at the root itself into a
+  folder of its own, keeping its id and history.
 - English and Spanish catalogs, and a strip under the window with the two session actions.
+
+Not every conversation needs to become a project: scratch chats stay as folders under the shared
+root, and a project can be started at any time. Scratch Chat is open source (MIT).
 
 ## Demo
 
@@ -60,19 +71,22 @@ under the window.
 | Scratch Chat Settings | Settings page | none |
 
 The composer pill is hidden while the conversation is busy. The conversation location menu adds
-**Copy path**, and the settings page carries the root folder, the Git switch and the shortcut rows.
+**Copy path**, and the settings page carries the root folder, the Git switch and the two shortcut
+rows.
 
-All shortcuts are rebindable in **Settings › Shortcuts** of the host. The host persists them in its
-own `settings.v3`, not in `opencode.json`. Defaults avoid `Ctrl+Alt`: it is **AltGr** on Windows, and
-the composer consumes the letter before the shortcut sees it.
+All four actions have default chords, and all of them can be rebound or cleared in
+**Settings › Shortcuts** of the host; the rows in the plugin's settings page are read-only. The host
+persists them in its own `settings.v3`, not in `opencode.json`. The defaults use `mod` (Ctrl on
+Windows) with an extra `shift`: `Ctrl+Alt` is **AltGr** on Windows, and the composer consumes the
+letter before the shortcut sees it, so the extra shift keeps the chord out of the plain AltGr space.
 
 ## Settings
 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | Root folder | `%LOCALAPPDATA%\Scratch Chat` | Where scratch chats live. Created on first use; change it at any time. |
-| Initialize Git in new projects | On | Runs `git init` when the New project flow creates a folder. Off creates the folder without a repository. |
-| Shortcut rows | — | Display only; change or clear the chords in Settings › Shortcuts. |
+| Initialize Git in new projects | On | Runs `git init` when the New Project flow creates a folder. Off creates the folder without a repository. |
+| New scratch chat and Convert to Project shortcut rows | — | Display only; change or clear the chords in Settings › Shortcuts. |
 
 These preferences live in the plugin's own `prefs` store, not in `opencode.json`.
 
@@ -88,9 +102,25 @@ These preferences live in the plugin's own `prefs` store, not in `opencode.json`
 
 ## Install
 
-**npm:** `package.json` names the package `opencode-scratch-chat` 1.0.0, but nothing has been
-published to npm yet, so `npm install opencode-scratch-chat` fails with a 404. Use the local install
-below until the first release is published.
+**npm:** [opencode-scratch-chat](https://www.npmjs.com/package/opencode-scratch-chat) 1.0.0 is
+published on npm:
+
+```powershell
+npm install opencode-scratch-chat
+```
+
+Then list it in `%USERPROFILE%\.config\opencode\opencode.json` (the app reads `opencode.json(c)`,
+never `cli.json`):
+
+```json
+{
+  "plugins": ["opencode-scratch-chat"]
+}
+```
+
+Restart the app. **Settings › Extensions › Plugins** lists the plugin and whether it loaded.
+
+**Local, for development:** build the bundle and point the app at the folder.
 
 1. Build the bundle:
 
@@ -104,9 +134,7 @@ below until the first release is published.
 2. Copy the bundle to a local plugin folder, for example
    `%USERPROFILE%\.config\opencode\plugins\local\gui-experimental.cjs`.
 
-3. Point the app's config at that folder in
-   `%USERPROFILE%\.config\opencode\opencode.json` (the app reads `opencode.json(c)`, never
-   `cli.json`):
+3. Point the app's config at that folder:
 
    ```json
    {
@@ -129,12 +157,12 @@ config root.
 ```text
 %LOCALAPPDATA%\Scratch Chat\     <- workspace root (changeable in Settings)
   .git\                          <- created once, no commits, no remote
-  2026-12-08-my-chat\            <- one conversation
+  2026-12-08-chat\               <- one conversation
   2026-12-08-chat-2\
 ```
 
-- The folder name is `<YYYY-MM-DD>-<slug>`: the local date and a slug of the first prompt, with
-  `-2`, `-3`… when the name is taken.
+- The folder name is `<YYYY-MM-DD>-<slug>`: the local date and a slug of the prompt (`chat` when
+  none is given), with `-2`, `-3`… when the name is taken.
 - The plugin writes **only** `.git` and conversation folders at the root: no `AGENTS.md`, no
   `.gitignore`, no marker file.
 - **This is an organizational separation, not a security sandbox.** One root means one git

@@ -6,8 +6,9 @@ versions follow `package.json`.
 ## [1.0.0] - 2026-12-09
 
 The first version of the V2 port: the three flows plus adopt, the settings page, five commands, the
-titlebar and composer surfaces and both catalogs. Not published. The bundle builds and the unit suite
-passes; nothing has been run in the app yet — see [`STATUS.md`](STATUS.md).
+titlebar and composer surfaces and both catalogs. Published on npm as `opencode-scratch-chat@1.0.0`
+(`latest`). The bundle builds and the unit suite passes; nothing has been run in the app yet — see
+[`STATUS.md`](STATUS.md).
 
 ### Added
 
@@ -78,4 +79,5 @@ root is still created on first use, not at start-up. Each is recorded in
 - **Windows only.** Declared, and every path rule and test is Windows-first.
 - **Not verified in the app yet.** No flow has been run in a window, no bundle installed and no store
   survived a restart; [`docs/VALIDATION.md`](docs/VALIDATION.md) is the script that turns that around.
-- **Not published on npm.** The source is public on GitHub; the package itself is not on npm yet.
+- **Published on npm.** `opencode-scratch-chat@1.0.0` is on npm with the `latest` tag (2026-12-09);
+  the source is public on GitHub.
