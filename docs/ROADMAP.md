@@ -30,17 +30,22 @@ publishing.
 
 ## Verification
 
-The final build, type-check and test results are recorded **here at project closure**; the phase
-table above says "implemented" for code that exists and passes the unit suite, not for a manual run.
-The manual script is [`docs/VALIDATION.md`](VALIDATION.md) — its §0 status predates the entry and is
-superseded by this section.
+Results of the last run, on this machine (Windows, Node 24.22.3):
 
-At the time of writing: `npm run typecheck` is clean and the unit suite passes; the production build
-stops because `src/host/bridge.ts` imports `@opencode/client/promise`, which is not one of the
-modules the app provides to GUI bundles (the whitelist is `effect`, `@opencode/plugin/gui`,
-`@opencode/plugin/rpc`, `@opencode/schema/rpc`, `@opencode/client`, `@opencode/client/effect`,
-`solid-js*` and the window-only UI modules). That import is the remaining item before a bundle
-exists. Nothing has been run in the real app yet.
+| Check | Result |
+| --- | --- |
+| `npm test` | **160 tests, 160 pass, 0 fail** (`node --test "test/**/*.test.ts"`) |
+| `npx tsc --noEmit` | exit 0, no output |
+| `npm run build` | exit 0; `dist/gui-experimental.cjs`, **47,056 bytes** (13.29 kB gzip), **24 modules**, CommonJS |
+| Bundle shape | one file; `solid-js`, `effect` and `@opencode/*` stay external requires, no bundled copies |
+| Repository | 7 local commits on `main`, no remote |
+
+The bundle builds and the pure layers pass; **no flow has been run in the app yet**. The manual
+script is [`docs/VALIDATION.md`](VALIDATION.md) (its §0 status predates the entry and is superseded
+by this section). Unverified until that run: the three flows, store persistence, `layout.draft`,
+the `vcs.init` 409, `experimental.fs.write`, the `move` delivery semantics, the Ipc across several
+windows, the bundle's start-up cost, and the 2.4.5 app against the 2.4.6 SDK. These are listed in
+[`STATUS.md`](../STATUS.md).
 
 ## Open decisions
 
@@ -54,6 +59,8 @@ exists. Nothing has been run in the real app yet.
 
 ## Next steps
 
-1. Replace the disallowed `@opencode/client/promise` import and produce `dist/gui-experimental.cjs`.
-2. Run `docs/VALIDATION.md` from §2, in a throwaway config root, and record the outcome here.
+1. Install `dist/gui-experimental.cjs` in a throwaway config root (`docs/VALIDATION.md` §3) and run
+   the script from §2.
+2. Record the outcome here, including the app version and every unverified item from
+   [`STATUS.md`](../STATUS.md).
 3. Decide on F5 once the four flows have been seen working.

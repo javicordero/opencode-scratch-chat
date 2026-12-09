@@ -213,6 +213,7 @@ Choices the port made on its own, each reversible and each with its reason:
 | Claim | Evidence | State |
 | --- | --- | --- |
 | The bundle is one CJS file, evaluated per window and once in `main` | `packages/plugin/src/gui/vite.ts`, `host.ts` | [verified] |
+| This entry builds: `npm run build` → one CJS file, 24 modules, 47,056 bytes | `npm run build` (see ROADMAP §Verification) | [verified by execution] |
 | `ctx.main(token)` waits for `main` and rejects on the web or when `main` throws | `packages/plugin/src/gui/context.ts` | [verified] |
 | An Ipc id must be `<pluginId>` or start with `<pluginId>.` | `packages/desktop/src/main/plugin/host.ts:750` | [verified in code] |
 | Four public slots, no sidebar slot | `registries.ts`, `builtin.ts` | [verified] |

@@ -120,8 +120,8 @@ base.
 
 **Why.** The target app and every verification so far are Windows.
 
-**What is left.** Treat other platforms as unsupported. If that stays true, declare
-`os: ["windows"]` so the host does not load the plugin where it cannot work.
+**What is left.** The plugin declares `os: ["windows"]`, so the host does not load it elsewhere; the
+path rules stay Windows-only until someone ports and tests them.
 
 ## 11. Not a sandbox
 
@@ -170,8 +170,113 @@ the local loop is a directory in `plugins` in the global config, or a fresh `npm
 
 **Why.** The app loads prebuilt bundles; installing a plugin is a config entry.
 
-**What is left.** Keep module scope free of work and pin the version in the config. For a local run,
+**What is left.** Keep module scope free of work (the entry only imports and defines) and pin the
+version in the config. For a local run,
 `docs/VALIDATION.md` §3 uses `OPENCODE_CONFIG_DIR` to point the app at a throwaway config root —
 verified with `opencode debug paths config` (`packages/util/src/global.ts:79`) — while the plugin's own
 root must still be aimed at a throwaway folder from the settings page. The packaged app, an offline
 install and the auto-update of a version range are all *unverified*.
+## 15. The toast port is a subset
+
+**What happens.** `ToastPort.show` takes `title`, `description` and a variant of `info`, `success` or
+`error`, and returns nothing. `info` is mapped to the host's `default` variant. The host can also show
+a `loading` toast and hands back a handle to update or dismiss it; the port exposes neither.
+
+**Why.** Every flow here reports one outcome in one call. A persistent "working" toast would need a
+handle threaded through the dialog and the flow, for a copy that usually finishes at once.
+
+**What is left.** A long conversion shows nothing until it ends. If that ever matters, widen the port
+and the bridge together — the mapping is in `src/host/bridge.ts`.
+
+## 16. A `SessionView` is derived, not served
+
+**What happens.** `SessionsPort` builds each view from the client's synced state: `title` comes from
+`data.session.get(id)?.title` and `busy` from `data.session.status(id) === "running"`. Both are the
+window's live projection, not a server answer with the session. For `list()`, `directory` comes from
+the session ref's `location`, and can be `""` when the server's list does not carry that session's
+location yet.
+
+**Why.** The GUI has no `Sessions.Get(id)`; the SDK exposes the sessions mounted in tabs and the
+client's data store, nothing more.
+
+**What is left.** A title that has not synced reads empty, and `busy` follows the client's status
+rather than a fresh read. Convert re-checks through `session.get` (where busy is `time.busy`) before
+moving, so the decision that writes to disk never depends on the projection.
+
+## 17. `joinPath` does not validate
+
+**What happens.** `joinPath` trims one side's separators and joins with the platform separator. It
+does not reject `..`, absolute leaves, empty segments or illegal characters. Two edges follow: an
+empty leaf returns the base without its trailing separator (`joinPath("C:\\", "")` is `"C:"`), and a
+caller that forgets to validate can build a path outside its root.
+
+**Why.** It is the pure string helper the flows share; validation is a separate, explicit step
+(`validateName`, `validateDirectory`, `isInsideRoot`) so the reason for a refusal stays a `Result`
+code.
+
+**What is left.** Every caller validates first: names through `validateName`, directories through
+`validateDirectory`, and `workspaces`/`convert` re-check with `isInsideRoot` before touching disk.
+Code that adds a call site owns that check.
+
+## 18. Extended-length (`\\?\`) and device paths are not supported
+
+**What happens.** `validateDirectory` accepts drive and UNC paths. An extended-length path
+(`\\?\C:\...`) or a device path (`\\.\...`) is not modelled: the leading `?`/`.` becomes an ordinary
+segment, so comparisons against a root and the directory the server reports can disagree.
+
+**Why.** Windows tooling normally reports paths without the prefix, and Rune never handled them.
+
+**What is left.** Avoid the prefix in the settings page. A path that arrives with it may pass
+validation and then fail to match an existing project.
+
+## 19. Windows filename aliases are not modelled
+
+**What happens.** The checks cover what Rune covered: reserved device names (with or without an
+extension), illegal characters, a trailing dot or space on the name. They do not fold the other
+aliases Windows accepts — a dot or space in the middle of a name, an 8.3 short name, or Unicode
+normalisation differences — so `My.Chat` and `My.Chat.` are the same folder to Windows but different
+strings to `samePath`.
+
+**Why.** Parity with Rune; modelling the filesystem's alias rules is a project of its own.
+
+**What is left.** The free-name probe (`exists`) catches the collision that matters when creating a
+folder; comparisons between two stored paths may still miss an alias.
+
+## 20. `workspaceName` caps at `-999`, and the flow stops at 50 attempts
+
+**What happens.** `workspaceName` tries `-2` … `-999` and, if every candidate is taken, returns
+`<base>-999` — a name that already exists. The scratch flow probes the disk per candidate and gives up
+after 50 attempts with `name.exists`, so in practice it never reaches the cap; the pure function on
+its own does not promise uniqueness.
+
+**Why.** A bounded loop keeps the helper total and free of I/O; the disk is the only authority on a
+free name, so the flow owns the retry.
+
+**What is left.** None for normal use: 50 same-day chats with the same first prompt is the point where
+the error appears, and the next message changes the slug.
+
+## 21. The Ipc id is tied to the package name
+
+**What happens.** `ScratchFs` is declared as `opencode-scratch-chat.fs`, because the desktop main
+process accepts only `<pluginId>` or `<pluginId>.<name>` and a GUI-only package takes its id from the
+npm package name. Renaming the package, or installing it under another name, changes `ctx.id` and the
+hard-coded Ipc id stops matching, so `main` refuses the registration and every filesystem call
+rejects.
+
+**Why.** The rule comes from the host, not from the plugin (`host.ts:750`).
+
+**What is left.** Treat the package name as part of the contract; if it ever changes, change the id in
+`src/shared/ipc.ts` in the same commit.
+
+## 22. Nothing has been verified in the real app
+
+**What happens.** All of the above is read from the SDK and the app source, plus unit tests of the pure
+layers. No flow has been run in a window, no bundle has been installed, and no store has survived a
+restart.
+
+**Why.** The manual script exists ([VALIDATION.md](VALIDATION.md)) but its own §0 predates the entry.
+
+**What is left.** The bundle builds, so run [VALIDATION.md](VALIDATION.md) from §2 in a throwaway
+config root and record the result in [ROADMAP §Verification](ROADMAP.md#verification). Until then,
+treat every Ipc, store and flow assumption here as unconfirmed; [STATUS.md](../STATUS.md) keeps the
+list.
