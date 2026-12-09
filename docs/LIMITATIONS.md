@@ -21,7 +21,7 @@ up there.
 
 **What happens.** The public `at` values are `window.bottom`, `session.header`,
 `session.location.menu` and `session.panel.end`. Rune's two `sidebar.section` rows — *New scratch
-session* and *New project*, under the native rows — **cannot be placed where they were**. There is
+chat* and *New project*, under the native rows — **cannot be placed where they were**. There is
 no slot above the session list, and no way to add a section to the sidebar.
 
 **Why.** The sidebar's own slots are private to the built-in plugins.

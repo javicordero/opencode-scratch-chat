@@ -11,7 +11,7 @@
  */
 export const en = {
   "command.group": "Scratch Chats",
-  "command.new.title": "New scratch session",
+  "command.new.title": "New scratch chat",
   "command.new.description": "Start a private conversation in a folder of its own under Scratch Chats.",
   "command.project.title": "Start New Project",
   "command.project.description": "Create a project folder anywhere and open a new chat inside.",
@@ -24,7 +24,7 @@ export const en = {
   "command.delete.title": "Delete conversation…",
   "command.delete.description": "Delete this scratch conversation and its folder.",
 
-  "surface.newSession": "New scratch session",
+  "surface.newSession": "New scratch chat",
   "surface.newProject": "New project",
 
   "dialog.project.title": "Start New Project",
@@ -65,7 +65,7 @@ export const en = {
   "settings.reveal": "Show",
   "settings.initGit": "Initialize Git in new projects",
   "settings.initGit.description": "Runs git init when a new project folder is created.",
-  "settings.shortcut": "New scratch session shortcut",
+  "settings.shortcut": "New scratch chat shortcut",
   "settings.shortcut.description": "Change it in Settings > Shortcuts.",
   "settings.shortcut.unbound": "No shortcut bound",
   "settings.convertShortcut": "Convert to Project shortcut",
@@ -173,7 +173,7 @@ export function failureMessage(t: Translate, code: string, detail?: string): str
  */
 export const es: Catalog = {
   "command.group": "Scratch Chats",
-  "command.new.title": "Nueva sesión scratch",
+  "command.new.title": "Nuevo chat scratch",
   "command.new.description": "Empieza una conversación privada en su propia carpeta dentro de Scratch Chats.",
   "command.project.title": "Nuevo proyecto",
   "command.project.description": "Crea una carpeta de proyecto donde quieras y abre un chat nuevo dentro.",
@@ -186,7 +186,7 @@ export const es: Catalog = {
   "command.delete.title": "Eliminar conversación…",
   "command.delete.description": "Elimina esta conversación de pruebas y su carpeta.",
 
-  "surface.newSession": "Nueva sesión scratch",
+  "surface.newSession": "Nuevo chat scratch",
   "surface.newProject": "Nuevo proyecto",
 
   "dialog.project.title": "Nuevo proyecto",
@@ -227,7 +227,7 @@ export const es: Catalog = {
   "settings.reveal": "Mostrar",
   "settings.initGit": "Inicializar Git en proyectos nuevos",
   "settings.initGit.description": "Ejecuta git init al crear la carpeta de un proyecto nuevo.",
-  "settings.shortcut": "Atajo de nueva sesión scratch",
+  "settings.shortcut": "Atajo de nuevo chat scratch",
   "settings.shortcut.description": "Cámbialo en Ajustes › Atajos.",
   "settings.shortcut.unbound": "Sin atajo asignado",
   "settings.convertShortcut": "Atajo de Convertir en proyecto",

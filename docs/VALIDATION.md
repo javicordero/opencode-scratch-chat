@@ -172,9 +172,9 @@ and a throwaway root set in the plugin's settings page.
 
 Folder names are `YYYY-MM-DD-<slug>` with `-2`, `-3`… for repeats (`src/shared/paths.ts`, `workspaceName`).
 
-### 4.1 F1 — New scratch session
+### 4.1 F1 — New scratch chat
 
-Command palette: **New scratch session** (group "Scratch Chats").
+Command palette: **New scratch chat** (group "Scratch Chats").
 
 | Step | Expected |
 |---|---|
@@ -258,9 +258,9 @@ store survived, not only the UI.
 
 | Step | Expected |
 |---|---|
-| Palette, type "scratch" | Group "Scratch Chats" with New scratch session, Start New Project, Convert to Project, Scratch Chat Settings |
-| Settings › Shortcuts, bind "New scratch session" | The bound key opens a scratch chat from anywhere in the window |
-| No server connected | New scratch session fails with "No server is connected…", and nothing is created on disk |
+| Palette, type "scratch" | Group "Scratch Chats" with New scratch chat, Start New Project, Convert to Project, Scratch Chat Settings |
+| Settings › Shortcuts, bind "New scratch chat" | The bound key opens a scratch chat from anywhere in the window |
+| No server connected | New scratch chat fails with "No server is connected…", and nothing is created on disk |
 
 ### 4.7 Parity with Rune
 
@@ -271,7 +271,7 @@ a failure reads as a parity bug with a file to open, not as a surprise.
 
 | Step | Expected |
 |---|---|
-| Look at the titlebar | Two pills: **New scratch session** (icon `prompt`) and **New project** (icon `grid-plus`) |
+| Look at the titlebar | Two pills: **New scratch chat** (icon `prompt`) and **New project** (icon `grid-plus`) |
 | Hover each pill | Tooltip shows the **effective** chord: `Ctrl+Alt+N` and `Ctrl+Alt+Shift+M` |
 | Click each pill | Same action as its palette command: a scratch chat opens, or the project dialog opens |
 
@@ -288,7 +288,7 @@ command has no keys shows no tooltip rather than an empty pair.
 | `Ctrl+Alt+N` with a scratch chat focused | A new scratch chat opens in its own folder |
 | `Ctrl+Alt+C` on a scratch chat | The Convert dialog opens |
 | `Ctrl+Alt+Shift+M` | The New project dialog opens |
-| Settings › Shortcuts, rebind New scratch session to `Ctrl+Alt+Y` | The new chord creates a scratch chat, `Ctrl+Alt+N` no longer does, and the pill tooltip shows `Ctrl+Alt+Y` at once |
+| Settings › Shortcuts, rebind New scratch chat to `Ctrl+Alt+Y` | The new chord creates a scratch chat, `Ctrl+Alt+N` no longer does, and the pill tooltip shows `Ctrl+Alt+Y` at once |
 | Restart the app | The custom chord survives, and the tooltip and shortcut chip still show it |
 | Unbind the shortcut | No chord triggers it; the pill tooltip shows no keys, and the settings page reads "No shortcut bound" |
 
@@ -337,7 +337,7 @@ so a paraphrase in the UI is a bug in the UI.
 
 | Step | Expected |
 |---|---|
-| Open it | Four rows: **Root folder**, **Show conversation actions**, **New scratch session shortcut**, **Convert to Project shortcut** |
+| Open it | Four rows: **Root folder**, **Show conversation actions**, **New scratch chat shortcut**, **Convert to Project shortcut** |
 | Page icon | The comment icon in the settings list and on the page (`icon: "comment"`, `src/ui/settings.tsx`) |
 | Both shortcuts bound | `Ctrl+Alt+N` and `Ctrl+Alt+C` as chips, read through `ctx.keybinds.keybind()`, so they follow a change made in Settings › Shortcuts while this page stays open |
 | Unbind one in Settings › Shortcuts | That row reads "No shortcut bound" (`settings.shortcut.unbound`) and shows no chip, without a reload |

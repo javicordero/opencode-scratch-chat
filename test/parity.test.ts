@@ -89,7 +89,7 @@ test("the two folder-exists errors are distinct and not the generic path one", (
 })
 
 test("the English copy matches Rune's sentences", () => {
-  assert.equal(en["command.new.title"], "New scratch session")
+  assert.equal(en["command.new.title"], "New scratch chat")
   assert.equal(en["command.convert.title"], "Convert to Project")
   assert.equal(en["command.adopt.title"], "Convert to project\u2026")
   assert.equal(en["command.settings.title"], "Scratch Chat Settings")

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createConvert, errorField } from "../src/flows/convert.ts"
+import { canConvert } from "../src/shared/actions.ts"
 import { joinPath } from "../src/shared/paths.ts"
 import { fail, ok, type Result } from "../src/shared/result.ts"
 import type {
@@ -194,6 +195,27 @@ test("plan: the copy cannot land on, in or under the source", async () => {
   )
 })
 
+test("plan: a destination at or inside the scratch root is convert.sameFolder", async () => {
+  // The root is already one project (its own .git): a folder there never becomes a new project.
+  const drive = "C:\\"
+  const atRoot = makeConvert({ fsState: { existing: new Set([ROOT, FROM, OUT, drive]) } })
+  expectCode(
+    await atRoot.convert.plan(SESSION.id, { name: "Scratch Root", location: drive }),
+    "convert.sameFolder",
+  )
+
+  const inside = makeConvert()
+  expectCode(
+    await inside.convert.plan(SESSION.id, { name: "otro-proyecto", location: ROOT }),
+    "convert.sameFolder",
+  )
+
+  assert.deepStrictEqual(atRoot.fsState.copyTree, [], "a rejected plan copied something")
+  assert.deepStrictEqual(inside.fsState.copyTree, [], "a rejected plan copied something")
+  assert.deepStrictEqual(atRoot.sdkState.moves, [], "a rejected plan moved the session")
+  assert.deepStrictEqual(inside.sdkState.moves, [], "a rejected plan moved the session")
+})
+
 test("plan: an existing destination is target.exists", async () => {
   const { convert } = makeConvert({ fsState: { existing: new Set([ROOT, FROM, OUT, TO]) } })
   expectCode(await convert.plan(SESSION.id, { name: "2026-12-08-chat", location: OUT }), "target.exists")
@@ -224,6 +246,24 @@ test("run: copies, gits and moves the session, then verifies", async () => {
   assert.deepStrictEqual(sdkState.moves, [{ id: SESSION.id, directory: TO }])
 })
 
+test("run: an outside destination moves the session and stops offering Convert", async () => {
+  const { convert, sdkState } = makeConvert()
+  const planned = await convert.plan(SESSION.id, { name: "2026-12-08-chat", location: OUT })
+  assert.ok(planned.ok, "plan failed: " + JSON.stringify(planned))
+  if (!planned.ok) return
+
+  assert.strictEqual(canConvert(SESSION, ROOT), true, "the source should offer Convert")
+  const ran = await convert.run(planned.value)
+  assert.ok(ran.ok, "run failed: " + JSON.stringify(ran))
+  if (!ran.ok) return
+
+  // The server resolves and registers the destination project inside session.move
+  // (SessionMove.resolveDestination); the plugin sees the linked session, and the pill condition
+  // that the composer reads flips to false because the directory is no longer under the root.
+  assert.deepStrictEqual(sdkState.moves, [{ id: SESSION.id, directory: TO }])
+  assert.strictEqual(canConvert({ ...SESSION, directory: ran.value.directory }, ROOT), false)
+})
+
 test("run: a failed move reports move.failed and removes nothing", async () => {
   const { convert, fsState, sdkState } = makeConvert({
     sdk: { move: async () => fail("move.failed") },
@@ -233,7 +273,11 @@ test("run: a failed move reports move.failed and removes nothing", async () => {
   if (!planned.ok) return
 
   expectCode(await convert.run(planned.value), "move.failed")
+  // Deliberate: once the move was requested the server may already point at the copy, so it is
+  // never deleted. What stays is the complete copy (copy + git), not a half-made folder.
   assert.deepStrictEqual(fsState.removed, [], "the source or the copy was removed")
+  assert.ok(fsState.existing.has(TO), "the complete copy was not left in place")
+  assert.deepStrictEqual(fsState.gitInits, [TO])
 })
 
 test("run: a move the server did not honor is move.failed and deletes nothing", async () => {

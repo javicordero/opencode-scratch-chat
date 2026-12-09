@@ -163,7 +163,7 @@ export const stores = { prefs: Store.global(SettingsSchema, initial) }
 
 | Surface | What it is |
 | --- | --- |
-| Command `new` (`mod+shift+n`) | New scratch session in a folder of its own. |
+| Command `new` (`mod+shift+n`) | New scratch chat in a folder of its own. |
 | Command `project` (`mod+alt+n`) | Opens the *Start New Project* dialog. |
 | Command `convert` (`mod+shift+c`) | Opens *Convert to Project* for the routed session; blocked with a reason when it does not apply. |
 | Command `settings` (`mod+alt+comma`) | `ctx.layout.settings("settings")`. |

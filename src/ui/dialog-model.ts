@@ -1,5 +1,5 @@
 import { errorField } from "../flows/convert.ts"
-import { joinPath, validateDirectory, validateName } from "../shared/paths.ts"
+import { isInsideRoot, joinPath, samePath, validateDirectory, validateName } from "../shared/paths.ts"
 import { fail, ok, type Result } from "../shared/result.ts"
 
 // The two dialogs' form model: what the fields hold, what the pure validation says, and which
@@ -83,6 +83,24 @@ export function previewPath(form: DialogForm): string {
   const name = form.name.trim()
   if (name === "") return location
   return joinPath(location, name)
+}
+
+/**
+ * A saved parent folder for a project dialog, or "" when it cannot hold one. A path at or under
+ * the scratch root is dropped exactly like an unset value: the root is already one project (its
+ * own .git), so a folder there would not become a project of its own. The dialog never pre-fills
+ * a destination the flow is going to refuse.
+ */
+export function usableProjectLocation(
+  saved: string | null | undefined,
+  root: string | null | undefined,
+): string {
+  const text = typeof saved === "string" ? saved.trim() : ""
+  if (text === "") return ""
+  const base = typeof root === "string" ? root.trim() : ""
+  if (base === "") return text
+  if (samePath(base, text) || isInsideRoot(base, text)) return ""
+  return text
 }
 
 /**

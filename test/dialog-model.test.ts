@@ -7,6 +7,7 @@ import {
   initialForm,
   previewPath,
   splitFolderPath,
+  usableProjectLocation,
   validateForm,
   type DialogForm,
 } from "../src/ui/dialog-model.ts"
@@ -157,4 +158,20 @@ test("previewPath joins the parent and the name, and shows the parent alone othe
   assert.equal(previewPath(form("app", "")), "")
   assert.equal(previewPath(form("app", LOCATION)), "C:\\Work\\app")
   assert.equal(previewPath(form("  app  ", "C:\\Work\\")), "C:\\Work\\app")
+})
+
+test("usableProjectLocation never pre-fills the scratch root or a folder inside it", () => {
+  const root = "C:\\Scratch Chat"
+  // The root and its children would stay in the Scratch Chats project: dropped like an empty value.
+  assert.equal(usableProjectLocation(root, root), "")
+  assert.equal(usableProjectLocation(root + "\\2026-12-09-chat", root), "")
+  assert.equal(usableProjectLocation("c:\\scratch chat\\chat", root), "", "case is folded")
+  // A real project parent, or no root to compare against, passes through.
+  assert.equal(usableProjectLocation("C:\\Projects", root), "C:\\Projects")
+  assert.equal(usableProjectLocation("C:\\Projects", null), "C:\\Projects")
+  assert.equal(usableProjectLocation("  C:\\Projects  ", root), "C:\\Projects")
+  // Nothing saved stays nothing.
+  assert.equal(usableProjectLocation(null, root), "")
+  assert.equal(usableProjectLocation("", root), "")
+  assert.equal(usableProjectLocation("   ", root), "")
 })

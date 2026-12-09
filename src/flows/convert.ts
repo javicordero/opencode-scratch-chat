@@ -71,6 +71,10 @@ export function createConvert(deps: ConvertDeps): Convert {
     if (!(await fs.exists(location.value))) return fail("path.notWritable", location.value)
 
     const to: string = joinPath(location.value, name.value)
+    // The destination must become a project of its own. The scratch root is one project already
+    // (its own .git), so a folder at or under it would resolve back to the same project: no new
+    // project, and the UI would keep offering Convert. Rejected before anything is copied.
+    if (samePath(root, to) || isInsideRoot(root, to)) return fail("convert.sameFolder", to)
     // A copy into itself, into a parent or into a child would recurse or overwrite.
     if (samePath(from, to) || isInsideRoot(from, to)) return fail("convert.sameFolder", to)
     if (await fs.exists(to)) return fail("target.exists", to)

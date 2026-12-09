@@ -505,6 +505,27 @@ test("adopt: a location creates the final folder, moves the session and verifies
   assert.deepStrictEqual(fsState.removed, [], "a successful move must never be rolled back")
 })
 
+test("adopt: a location at or inside the root is rejected before mkdir or move", async () => {
+  // The located path is what the UI presents as "Convert to project": inside the root it would
+  // stay in the root's project, so it is refused before touching the disk or the session.
+  const inside = joinPath(ROOT, "sub")
+  const { workspaces, fsState, sdkState } = make({
+    root: ROOT,
+    rows: [session({ directory: ROOT })],
+    fsState: {
+      existing: new Set([ROOT, joinPath(ROOT, ".git"), inside]),
+      dirs: new Set([ROOT, inside]),
+    },
+  })
+
+  expectCode(await workspaces.adopt({ name: "x", location: ROOT }), "convert.sameFolder")
+  expectCode(await workspaces.adopt({ name: "x", location: inside }), "convert.sameFolder")
+
+  assert.deepStrictEqual(sdkState.moved, [], "the session was moved")
+  assert.strictEqual(fsState.mkdirs.includes(joinPath(ROOT, "x")), false, "a folder was made")
+  assert.strictEqual(fsState.mkdirs.includes(joinPath(inside, "x")), false, "a folder was made")
+})
+
 test("adopt: a location that does not exist is path.missing and moves nothing", async () => {
   const location = joinPath(BASE, "Nope")
   const { workspaces, fsState, sdkState } = make({

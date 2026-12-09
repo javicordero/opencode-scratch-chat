@@ -123,12 +123,13 @@ export function createWorkspaces(deps: WorkspacesDeps): Workspaces {
     }
   }
 
-  // Best effort: a failed rollback must not replace the failure the caller already has.
+  // Best effort: a failed rollback must not replace the failure the caller already has, but it
+  // must not vanish either.
   async function safeRemove(path: string): Promise<void> {
     try {
       await fs.removeTree(path)
-    } catch {
-      // Ignored on purpose.
+    } catch (cause) {
+      console.warn("[scratch-chat] adopt rollback failed:", path, cause)
     }
   }
 
@@ -252,7 +253,9 @@ export function createWorkspaces(deps: WorkspacesDeps): Workspaces {
   // Moves the current session, when it lives exactly at the root, into a folder of its own. Rune's
   // adopt: no copy, no draft. With a location the caller chose the final folder (or its parent and
   // name); an existing folder is reused untouched, and only a folder this call created is rolled
-  // back after a failed move. Without one, the old behavior: a fresh subfolder of the root.
+  // back after a failed move. That located path is what the UI presents as "Convert to project", so
+  // it must leave the root (checked below). Without a location it keeps Rune's organizational
+  // behavior: a fresh subfolder of the root, not offered as a project conversion.
   async function adopt(
     input?: string | { name?: string; location?: string },
   ): Promise<Result<{ directory: string }>> {
@@ -292,6 +295,13 @@ export function createWorkspaces(deps: WorkspacesDeps): Workspaces {
       if (!(await safeIsDirectory(location.value))) return fail("path.notDirectory", location.value)
 
       directory = joinPath(location.value, valid.value)
+      // This path is what the UI offers as "Convert to project": a folder at or under the
+      // scratch root still belongs to the root's project (one .git at the root), so the move
+      // would create no project and the pill would stay. Reject before making the folder or
+      // asking the server to move the session.
+      if (samePath(root, directory) || isInsideRoot(root, directory)) {
+        return fail("convert.sameFolder", directory)
+      }
       if (await safeExists(directory)) {
         // The user chose a folder that is already there: reuse it, never create or delete it.
         if (!(await safeIsDirectory(directory))) return fail("path.notDirectory", directory)

@@ -12,6 +12,7 @@ import {
   initialForm,
   previewPath,
   splitFolderPath,
+  usableProjectLocation,
   validateForm,
   type DialogField,
   type DialogForm,
@@ -222,7 +223,7 @@ export function openConvertDialog(ctx: DialogContext, deps: ConvertDialogDeps): 
   const from = session.directory
 
   const [form, setForm] = createSignal<DialogForm>(
-    initialForm("convert", { name: suggestedName(session, from), location: savedLocation(deps.settings) }),
+    initialForm("convert", { name: suggestedName(session, from), location: projectLocation(deps.settings) }),
   )
   const [code, setCode] = createSignal<string | null>(null)
   const [busy, setBusy] = createSignal(false)
@@ -373,8 +374,9 @@ export function openAdoptDialog(ctx: DialogContext, deps: AdoptDialogDeps): void
   const [form, setForm] = createSignal<DialogForm>(
     initialForm("adopt", {
       name: suggestedName(session, session.directory),
-      // The saved parent wins; without one the dialog opens inside the root, as Adopt always did.
-      location: savedLocation(deps.settings) || rootLocation(deps.settings),
+      // The saved parent wins only when it can hold a project: a path at or under the scratch
+      // root is dropped, so the dialog never opens on the move that creates nothing.
+      location: projectLocation(deps.settings),
     }),
   )
   const [code, setCode] = createSignal<string | null>(null)
@@ -555,22 +557,13 @@ function errorText(ctx: Context, code: string | null): string {
   return text === key ? ctx.t("error.unknown") : text
 }
 
-// The saved parent folder, or "" when the port has none (or refuses to answer).
-function savedLocation(port: SettingsPort | undefined): string {
+// The saved parent folder for a project dialog, or "" when the port has none, refuses to
+// answer, or the saved path sits at or under the scratch root (see usableProjectLocation).
+function projectLocation(port: SettingsPort | undefined): string {
   if (!port) return ""
   try {
-    const location = port.settings().location
-    return typeof location === "string" && location !== "" ? location : ""
-  } catch {
-    return ""
-  }
-}
-
-// The stored root, or "" when the port has none (or refuses to answer).
-function rootLocation(port: SettingsPort): string {
-  try {
-    const root = port.settings().root
-    return typeof root === "string" ? root : ""
+    const settings = port.settings()
+    return usableProjectLocation(settings.location, settings.root)
   } catch {
     return ""
   }
