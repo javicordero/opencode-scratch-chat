@@ -27,18 +27,6 @@ export function canAdopt(
   return base !== "" && samePath(base, directory)
 }
 
-// Delete removes a conversation folder inside the root; the root itself is never a candidate.
-export function canDelete(
-  session: SessionView | null | undefined,
-  root: string | null | undefined,
-): boolean {
-  if (!session || typeof session !== "object") return false
-  const directory: string | null = directoryOf(session)
-  if (!directory) return false
-  const base: string = rootText(root)
-  return base !== "" && isInsideRoot(base, directory)
-}
-
 // Convert copies a conversation folder inside the root (never the root itself, which is Adopt's
 // case) into a project of its own, and only while it is not working.
 export function canConvert(

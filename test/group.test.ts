@@ -44,9 +44,6 @@ function makeBook(init: Partial<BookState> = {}): { bookkeeping: Bookkeeping; st
       state.marks.push(id)
       state.renamed.push(id)
     },
-    pendingDeletes: (): readonly string[] => [],
-    addPendingDelete: (): void => {},
-    clearPendingDelete: (): void => {},
   }
   return { bookkeeping: port as unknown as Bookkeeping, state }
 }
@@ -66,7 +63,6 @@ function makeClients(init: Partial<ClientState> = {}): { clients: ClientPorts; s
     vcsInit: async () => fail("not.used"),
     sessionGet: async () => fail("not.used"),
     sessionMove: async () => fail("not.used"),
-    sessionRemove: async () => fail("not.used"),
     projectList: async () => {
       if (state.listThrows) throw new Error("list exploded")
       if (state.listError) return state.listError

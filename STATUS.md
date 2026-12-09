@@ -13,10 +13,8 @@ Scratch Chat for OpenCode Desktop V2, release 1.0.0 (2026-12-09). Windows, Node 
 - **Build:** exit 0; `dist/gui-experimental.cjs`, 66,242 bytes (18,277 bytes gzip), 26 modules,
   CommonJS, with `solid-js`, `effect`, `@opencode/plugin/gui` and `@opencode/client` as external
   requires only.
-- **Also tested:** *Delete conversation* (destructive confirmation, busy guard, inside the root only,
-  `session.remove`, `realpath` for junctions, `pendingDeletes` when locked) and the root group renamed
-  to **"Scratch Chats"** (`project.list`/`project.update`, once per project, persistent —
-  [`docs/PARITY.md`](docs/PARITY.md) has no "missing" rows).
+- **Also tested:** the root group renamed to **"Scratch Chats"** (`project.list`/`project.update`,
+  once per project, persistent).
 - **Git:** release `1.0.0` in one commit on `main`, pushed to the public
   [GitHub repository](https://github.com/javicordero/opencode-scratch-chat) (`origin`); 52 files in
   the release commit.
@@ -25,18 +23,18 @@ Scratch Chat for OpenCode Desktop V2, release 1.0.0 (2026-12-09). Windows, Node 
 
 Ported: exact English and Spanish copy, no subtitles, no "draft/borrador"; icons `prompt`,
 `grid-plus`, `comment`, `folder-add-left`; shortcuts `mod+alt+shift+n` / `mod+alt+shift+m` /
-`mod+shift+c` / `mod+shift+e` (new, project, convert, adopt), none for settings or delete — `ctrl+alt`
+`mod+shift+c` / `mod+shift+e` (new, project, convert, adopt), none for settings — `ctrl+alt`
 is AltGr on Windows and the composer eats the letter; rebindable in **Settings › Shortcuts**
 (`settings.v3`); two titlebar items; conditional composer pill (convert inside the root, adopt at the
 root, hidden with busy, and for adopt when `showActions` is off); adopt with rollback before the
-move; a new-session toast; the settings page; delete; the group rename. Adapted: validation is pure
+move; a new-session toast; the settings page; the group rename. Adapted: validation is pure
 on change and asks the disk on submit (no live debounce).
 
 ## Not verified in the real app
 
-The five flows (new chat, new project, convert, adopt, delete) and the group rename; store
+The four flows (new chat, new project, convert, adopt) and the group rename; store
 persistence; `layout.draft`; the `vcs.init` 409; `experimental.fs.write`; `move` delivery and the
-adopt rollback; delete's `realpath` and locked-folder queue; the Ipc with several windows; start-up
+adopt rollback; the Ipc with several windows; start-up
 cost; the **2.4.5** app against the **2.4.6** SDK.
 
 **Why:** the app was never launched; this is source reading plus unit tests. **To close it:** run
@@ -49,7 +47,9 @@ cost; the **2.4.5** app against the **2.4.6** SDK.
   next phase.
 - **A sidebar of its own:** V2 exposes four slots and no sidebar; the substitute is the titlebar and
   the palette.
-- **The host's own animation** is not inherited; **`pendingDeletes` has no background retry**.
+- **Delete conversation:** dropped by decision; the command, its dialog and the pending-delete
+  bookkeeping are gone (see [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) §12).
+- **The host's own animation** is not inherited.
 ## Decisions taken without the user
 
 1. Root `%LOCALAPPDATA%\Scratch Chat`, with the space, for continuity with Rune.

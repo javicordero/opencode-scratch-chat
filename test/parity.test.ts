@@ -37,7 +37,7 @@ const PARITY_KEYS: readonly string[] = [
 ]
 
 /** Commands that must have no default chord, as in Rune. */
-const UNBOUND_COMMANDS: readonly string[] = ["settings", "delete"]
+const UNBOUND_COMMANDS: readonly string[] = ["settings"]
 
 test("KEYBINDS carries the four chords, distinct, and leaves the rest unbound", () => {
   const expected: ReadonlyArray<readonly [string, string]> = [

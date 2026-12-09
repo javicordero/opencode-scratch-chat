@@ -10,14 +10,14 @@ integration, because V2 offers another one. Percentages and LOC come from the po
 | --- | ---: | --- | --- | --- |
 | `src/paths.js` | 199 | `src/shared/paths.ts` | TypeScript, `Result` imports, same functions (`slugify`, `workspaceName`, `isInsideRoot`, `samePath`, `joinPath`, `validateName`, `validateDirectory`, `RESERVED_WORDS`) and same rules, including `%` as an illegal name character and Windows reserved devices. | In repo; tests in `test/paths.test.ts` and `test/paths.edge.test.ts` |
 | `test/paths.test.js` | — | `test/paths.test.ts` | Same cases, on `node --test` instead of the Rune harness; `paths.edge.test.ts` adds UNC and drive-escape cases. | In repo |
-| `src/actions.js` | 55 | `src/shared/actions.ts` | Pure predicates over `{ session, root, showActions }` (`canConvert`, the adopt/delete predicates), unchanged in meaning. | In repo; tested |
-| `src/state.js` | 208 | `src/host/state.ts` | Normalisation survives (`normalizeSettings`, `applySettingsPatch`); the `Store.Value` + `Changed` edge becomes `Store.global(Schema, initial)` with `prefs.value`/`.set`, so reactivity comes from the store. Rune's `bookkeeping` is not ported. | In repo; tested |
+| `src/actions.js` | 55 | `src/shared/actions.ts` | Pure predicates over `{ session, root, showActions }` (`canConvert`, `canAdopt`), unchanged in meaning. | In repo; tested |
+| `src/state.js` | 208 | `src/host/state.ts` | Normalisation survives (`normalizeSettings`, `applySettingsPatch`); the `Store.Value` + `Changed` edge becomes `Store.global(Schema, initial)` with `prefs.value`/`.set`, so reactivity comes from the store. From Rune's `bookkeeping` only the renamed-project record survives (the pending-delete list is not part of the port). | In repo; tested |
 | `src/projects.js` | 94 | `src/flows/projects.ts` | `checkTarget` stays pure; `create` swaps `Process.RunAsync` and `Server.RequestAsync` for `ScratchFs.mkdirs`/`gitInit` and the typed client (`vcs.init`, `location.get`). The "an init failure does not roll back the folder" rule is kept; the default parent stays `Scratch-Chat-Projects`. | In repo; tested |
 | `src/convert.js` | 94 | `src/flows/convert.ts` | `plan()` stays almost pure (`isInsideRoot`, destination free, not busy); `run()` swaps `fs.copyTree` for the Ipc one, `moveSession` for `client.session.move({ sessionID, directory })`, and keeps "verify after the move, never delete after a 204". | In repo; tested |
-| `src/workspaces.js` | 350 | `src/flows/workspaces.ts` | Root rules, naming and the free-name loop survive (50 probes, then `name.exists`); the host edge becomes `ScratchFs` + `ctx.sessions` + `ctx.layout.draft`. `adopt`, `remove` and the pending-delete bookkeeping are outside the port's phases. | In repo; tested |
+| `src/workspaces.js` | 350 | `src/flows/workspaces.ts` | Root rules, naming and the free-name loop survive (50 probes, then `name.exists`); the host edge becomes `ScratchFs` + `ctx.sessions` + `ctx.layout.draft`. `adopt` is ported; `remove` and the pending-delete bookkeeping are not (see [LIMITATIONS.md](LIMITATIONS.md) §12). | In repo; tested |
 | `src/sdk.js` | 300 | — | URLs, URI encoding, auth and response parsing die: the window's `ctx.client` / `ServerRef.client` generate all of it. The `Result` shape and the error-code mapping survive, and the bridge turns a `ConflictError` into "already has Git". | Replaced |
 | `locales/en.json`, `locales/es.json` | — | `src/ui/i18n.ts` | Catalogs inline, because the SDK has no locale files. The keys and the English copy are reused almost verbatim; `errors.<code>` became `error.<code>` and plurals follow the SDK's `<base>.one`/`<base>.other`. | In repo; tested |
-| Error codes (`name.*`, `path.*`, `git.*`, `session.*`, `copy.*`, `move.*`) | — | `src/shared/result.ts`, the flows and the catalogs | Unchanged vocabulary; the bridge adds the transport-level ones (`location.failed`, `session.failed`, `session.move.failed`). `delete.locked` stays unused until Delete is ported. | In repo; tested |
+| Error codes (`name.*`, `path.*`, `git.*`, `session.*`, `copy.*`, `move.*`) | — | `src/shared/result.ts`, the flows and the catalogs | Unchanged vocabulary; the bridge adds the transport-level ones (`location.failed`, `session.failed`, `session.move.failed`). The `delete.*` codes are not part of the port. | In repo; tested |
 
 ## Rewritten, and why
 
@@ -62,5 +62,6 @@ integration, because V2 offers another one. Percentages and LOC come from the po
 
 - Whether the root project is still renamed to "Scratch Chats" (Rune's `src/group.js`). The endpoint
   exists (`project.update`), but the port does not call it.
-- Whether Adopt and Delete come back (the pure predicates exist; the flows do not).
+- Whether Delete ever comes back: not planned today (dropped by decision; see
+  [LIMITATIONS.md](LIMITATIONS.md) §12).
 - Whether Rune settings are ever migrated; today they are not read.

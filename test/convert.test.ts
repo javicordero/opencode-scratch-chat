@@ -58,10 +58,6 @@ function makeFs(init: Partial<FsState> = {}): { fs: ScratchFsPort; state: FsStat
       state.existing.delete(path)
       return true
     },
-    removeTreeChecked: async (path: string): Promise<boolean> => {
-      state.existing.delete(path)
-      return true
-    },
     gitInit: async (path: string): Promise<boolean> => {
       state.gitInits.push(path)
       return state.gitOk
@@ -95,7 +91,6 @@ function makeClients(init: Partial<SdkState> = {}): { clients: ClientPorts; stat
     vcsInit: async () => ok<"initialized" | "already">("initialized"),
     sessionGet: get,
     sessionMove: state.move,
-    sessionRemove: async () => ok<null>(null),
     projectList: async () => ok<readonly { id: string; canonical: string; name: string }[]>([]),
     projectUpdate: async () => ok<null>(null),
   }

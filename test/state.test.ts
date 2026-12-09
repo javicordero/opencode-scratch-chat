@@ -1,11 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
-  PENDING_DELETES_LIMIT,
-  addPendingDeletion,
   addRenamedProject,
   applySettingsPatch,
-  clearPendingDeletion,
   normalizeBookkeeping,
   normalizeSettings,
   readSettings,
@@ -116,7 +113,7 @@ test("sameSettings: compares every key", () => {
 
 // --- bookkeeping -----------------------------------------------------------
 
-const empty = { renamed: [], pendingDeletes: [] }
+const empty = { renamed: [] }
 
 test("normalizeBookkeeping: nothing stored answers fresh empty lists", () => {
   assert.deepStrictEqual(normalizeBookkeeping(undefined), empty)
@@ -126,18 +123,15 @@ test("normalizeBookkeeping: nothing stored answers fresh empty lists", () => {
 })
 
 test("normalizeBookkeeping: keeps only non-empty strings", () => {
-  assert.deepStrictEqual(normalizeBookkeeping({ renamed: ["p1", "", 3, "p2", null], pendingDeletes: "x" }), {
+  assert.deepStrictEqual(normalizeBookkeeping({ renamed: ["p1", "", 3, "p2", null] }), {
     renamed: ["p1", "p2"],
-    pendingDeletes: [],
   })
 })
 
-test("normalizeBookkeeping: the retry queue keeps the newest entries up to the limit", () => {
-  const many = Array.from({ length: PENDING_DELETES_LIMIT + 5 }, (_, index) => "d" + index)
-  const kept = normalizeBookkeeping({ pendingDeletes: many }).pendingDeletes
-  assert.equal(kept.length, PENDING_DELETES_LIMIT)
-  assert.equal(kept[0], "d5")
-  assert.equal(kept[kept.length - 1], "d" + (PENDING_DELETES_LIMIT + 4))
+test("normalizeBookkeeping: a leftover pendingDeletes key is ignored", () => {
+  assert.deepStrictEqual(normalizeBookkeeping({ renamed: ["p1"], pendingDeletes: ["d1"] }), {
+    renamed: ["p1"],
+  })
 })
 
 test("addRenamedProject: marks once and ignores an already marked or empty id", () => {
@@ -147,40 +141,14 @@ test("addRenamedProject: marks once and ignores an already marked or empty id", 
   assert.deepStrictEqual(addRenamedProject(empty, "").renamed, [])
 })
 
-test("addPendingDeletion: appends newest last and moves a repeated directory to the end", () => {
-  const first = addPendingDeletion(empty, "a")
-  const second = addPendingDeletion(first, "b")
-  assert.deepStrictEqual(second.pendingDeletes, ["a", "b"])
-  assert.deepStrictEqual(addPendingDeletion(second, "a").pendingDeletes, ["b", "a"])
-  assert.deepStrictEqual(addPendingDeletion(second, "").pendingDeletes, ["a", "b"])
-})
-
-test("addPendingDeletion: keeps the newest entries when over the limit", () => {
-  let state: { renamed: string[]; pendingDeletes: string[] } = empty
-  for (let index = 0; index < PENDING_DELETES_LIMIT + 2; index += 1) state = addPendingDeletion(state, "d" + index)
-  assert.equal(state.pendingDeletes.length, PENDING_DELETES_LIMIT)
-  assert.equal(state.pendingDeletes[0], "d2")
-  assert.equal(state.pendingDeletes[state.pendingDeletes.length - 1], "d" + (PENDING_DELETES_LIMIT + 1))
-})
-
-test("clearPendingDeletion: removes one directory and keeps an unchanged state as is", () => {
-  const state = addPendingDeletion(addPendingDeletion(empty, "a"), "b")
-  const cleared = clearPendingDeletion(state, "a")
-  assert.deepStrictEqual(cleared.pendingDeletes, ["b"])
-  assert.strictEqual(clearPendingDeletion(state, "missing"), state)
-  assert.strictEqual(clearPendingDeletion(state, ""), state)
-})
-
 test("pure helpers never mutate the state they receive", () => {
-  const state = addRenamedProject(addPendingDeletion(empty, "a"), "p1")
+  const state = addRenamedProject(empty, "p1")
   addRenamedProject(state, "p2")
-  addPendingDeletion(state, "b")
-  clearPendingDeletion(state, "a")
-  assert.deepStrictEqual(state, { renamed: ["p1"], pendingDeletes: ["a"] })
+  assert.deepStrictEqual(state, { renamed: ["p1"] })
 })
 
-test("sameBookkeeping: compares both lists in order", () => {
-  assert.equal(sameBookkeeping({ renamed: ["p1"], pendingDeletes: ["a"] }, { renamed: ["p1"], pendingDeletes: ["a"] }), true)
-  assert.equal(sameBookkeeping({ renamed: ["p1"], pendingDeletes: ["a"] }, { renamed: ["p1"], pendingDeletes: ["a", "b"] }), false)
-  assert.equal(sameBookkeeping({ renamed: ["p1", "p2"], pendingDeletes: [] }, { renamed: ["p2", "p1"], pendingDeletes: [] }), false)
+test("sameBookkeeping: compares the renamed list in order", () => {
+  assert.equal(sameBookkeeping({ renamed: ["p1"] }, { renamed: ["p1"] }), true)
+  assert.equal(sameBookkeeping({ renamed: ["p1"] }, { renamed: ["p1", "p2"] }), false)
+  assert.equal(sameBookkeeping({ renamed: ["p1", "p2"] }, { renamed: ["p2", "p1"] }), false)
 })

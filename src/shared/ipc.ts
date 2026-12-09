@@ -14,7 +14,6 @@ const METHODS = {
   mkdirs: { input: Schema.Struct({ path: Schema.String }), output: Schema.Boolean },
   copyTree: { input: Schema.Struct({ from: Schema.String, to: Schema.String }), output: Schema.Boolean },
   removeTree: { input: Schema.Struct({ path: Schema.String }), output: Schema.Boolean },
-  removeTreeChecked: { input: Schema.Struct({ path: Schema.String, root: Schema.String }), output: Schema.Boolean },
   gitInit: { input: Schema.Struct({ path: Schema.String }), output: Schema.Boolean },
 } as const
 

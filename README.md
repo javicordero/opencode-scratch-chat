@@ -28,8 +28,6 @@ Source code and issues: [javicordero/opencode-scratch-chat](https://github.com/j
   folder is never deleted.
 - **Convert to project… (adopt).** Moves a conversation that was started at the root itself into a folder
   of its own, keeping its id and history.
-- **Delete conversation.** Deletes the session and its folder; the root and anything outside it are
-  never touched.
 - English and Spanish catalogs, and a strip under the window with the two session actions.
 
 ## Demo
@@ -59,7 +57,6 @@ under the window.
 | Start New Project | Strip under the window | `Ctrl+Alt+Shift+M` |
 | Convert to Project | Composer pill (inside a scratch folder) | `Ctrl+Shift+C` |
 | Convert to project… (adopt) | Composer pill (at the root) | `Ctrl+Shift+E` |
-| Delete conversation… | — | none |
 | Scratch Chat Settings | Settings page | none |
 
 The composer pill is hidden while the conversation is busy. The conversation location menu adds

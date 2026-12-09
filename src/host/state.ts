@@ -17,20 +17,15 @@ export const initial: Settings = { root: null, location: null, initGit: true }
 // Stored as `plugin.<id>.prefs` (the store's name is the key). `from` could import Rune's
 // `plugin.scratch-chat.settings`, but V2 has no fixed plugin id yet and Rune never published a V2 build, so
 // there is nothing reliable to migrate from. Revisit when the id is settled.
-// Rune's retry bookkeeping: the projects already renamed to "Scratch Chats", and the folders a locked delete
-// left behind for a retry. Same shape, same limit.
+// Rune's retry bookkeeping: the projects already renamed to "Scratch Chats". Same shape.
 export const BookkeepingSchema = Schema.Struct({
   renamed: Schema.Array(Schema.String),
-  pendingDeletes: Schema.Array(Schema.String),
 })
 
 export type StoredBookkeeping = Schema.Schema.Type<typeof BookkeepingSchema>
-export type BookkeepingState = { renamed: string[]; pendingDeletes: string[] }
+export type BookkeepingState = { renamed: string[] }
 
-// A locked folder is worth retrying; a list this long is a bug, not a queue. The oldest go first.
-export const PENDING_DELETES_LIMIT = 100
-
-export const emptyBookkeeping: BookkeepingState = { renamed: [], pendingDeletes: [] }
+export const emptyBookkeeping: BookkeepingState = { renamed: [] }
 
 export const stores = {
   prefs: Store.global(SettingsSchema, initial),
@@ -91,15 +86,11 @@ export function readStrings(raw: unknown): string[] {
   return Array.isArray(raw) ? raw.filter((item): item is string => typeof item === "string" && item !== "") : []
 }
 
-// A stored bookkeeping object as fresh arrays, so callers may mutate what they get back. The retry queue keeps
-// only its newest `PENDING_DELETES_LIMIT` entries.
+// A stored bookkeeping object as a fresh array, so callers may mutate what they get back.
 export function normalizeBookkeeping(raw: unknown): BookkeepingState {
   const source = raw !== null && typeof raw === "object" && !Array.isArray(raw) ? raw : {}
-  const pending = readStrings((source as { readonly pendingDeletes?: unknown }).pendingDeletes)
   return {
     renamed: readStrings((source as { readonly renamed?: unknown }).renamed),
-    pendingDeletes:
-      pending.length > PENDING_DELETES_LIMIT ? pending.slice(pending.length - PENDING_DELETES_LIMIT) : pending,
   }
 }
 
@@ -108,36 +99,18 @@ export function sameStrings(a: readonly string[], b: readonly string[]): boolean
 }
 
 export function sameBookkeeping(a: BookkeepingState, b: BookkeepingState): boolean {
-  return sameStrings(a.renamed, b.renamed) && sameStrings(a.pendingDeletes, b.pendingDeletes)
+  return sameStrings(a.renamed, b.renamed)
 }
 
 // Idempotent: a project already marked writes nothing.
 export function addRenamedProject(state: BookkeepingState, projectId: string): BookkeepingState {
   if (projectId === "" || state.renamed.includes(projectId)) return state
-  return { renamed: [...state.renamed, projectId], pendingDeletes: [...state.pendingDeletes] }
-}
-
-// Newest last; adding a folder already listed moves it to the end rather than duplicating it.
-export function addPendingDeletion(state: BookkeepingState, directory: string): BookkeepingState {
-  if (directory === "") return state
-  const next = [...state.pendingDeletes.filter((item) => item !== directory), directory]
-  return {
-    renamed: [...state.renamed],
-    pendingDeletes: next.length > PENDING_DELETES_LIMIT ? next.slice(next.length - PENDING_DELETES_LIMIT) : next,
-  }
-}
-
-export function clearPendingDeletion(state: BookkeepingState, directory: string): BookkeepingState {
-  if (directory === "" || !state.pendingDeletes.includes(directory)) return state
-  return { renamed: [...state.renamed], pendingDeletes: state.pendingDeletes.filter((item) => item !== directory) }
+  return { renamed: [...state.renamed, projectId] }
 }
 
 export interface Bookkeeping {
   renamedProjectIds(): string[]
   markRenamed(projectId: string): void
-  pendingDeletes(): string[]
-  addPendingDelete(directory: string): void
-  clearPendingDelete(directory: string): void
 }
 
 // Every read normalizes the stored value, and every write stores only when the value really changed, so an
@@ -152,8 +125,5 @@ export function createBookkeeping(ctx: StoresContext): Bookkeeping {
   return {
     renamedProjectIds: () => read().renamed,
     markRenamed: (projectId) => save(addRenamedProject(read(), projectId)),
-    pendingDeletes: () => read().pendingDeletes,
-    addPendingDelete: (directory) => save(addPendingDeletion(read(), directory)),
-    clearPendingDelete: (directory) => save(clearPendingDeletion(read(), directory)),
   }
 }

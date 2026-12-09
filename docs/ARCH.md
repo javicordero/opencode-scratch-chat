@@ -148,8 +148,8 @@ export const stores = { prefs: Store.global(SettingsSchema, initial) }
 
 - The value is an Effect `Schema.Struct` (`root: string | null`, `showActions: boolean`,
   `location: string | null`), stored under `plugin.<id>.prefs`.
-- Rune's `settings` shape is mirrored; Rune's `bookkeeping` (renamed projects, pending deletes) is
-  not ported.
+- Rune's `settings` shape is mirrored; from Rune's `bookkeeping` only the renamed-project record
+  survives (the pending-delete list is not part of the port).
 - **No `from` migration.** Rune's keys live under a different plugin id, and Rune never published a
   V2 build, so there is nothing reliable to import; the port starts from defaults. Revisit when the
   id is settled. See [LIMITATIONS.md](LIMITATIONS.md) §13.

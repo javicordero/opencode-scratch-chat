@@ -29,7 +29,6 @@ Código y problemas: [javicordero/opencode-scratch-chat](https://github.com/javi
   nunca se borra.
 - **Convertir en proyecto… (adoptar).** Mueve a su propia carpeta una conversación que se había
   iniciado en la propia raíz, conservando id e historial.
-- **Eliminar conversación.** Borra la sesión y su carpeta; nunca la raíz ni nada fuera de ella.
 - Catálogos en inglés y español, y una franja bajo la ventana con las dos acciones de sesión.
 
 ## Demo
@@ -59,7 +58,6 @@ la franja bajo la ventana.
 | Nuevo proyecto | Franja bajo la ventana | `Ctrl+Alt+Shift+M` |
 | Convertir en proyecto | Píldora del compositor (dentro de una carpeta scratch) | `Ctrl+Shift+C` |
 | Convertir en proyecto… (adoptar) | Píldora del compositor (en la raíz) | `Ctrl+Shift+E` |
-| Eliminar conversación… | — | ninguno |
 | Ajustes de Scratch Chat | Página de ajustes | ninguno |
 
 La píldora del compositor se oculta mientras la conversación está trabajando. El menú de ubicación de

@@ -4,8 +4,7 @@ import type { createConvert } from "../flows/convert.ts"
 import type { createProjects } from "../flows/projects.ts"
 import type { createWorkspaces } from "../flows/workspaces.ts"
 import type { Bridge } from "../host/bridge.ts"
-import { canAdopt, canConvert, canDelete } from "../shared/actions.ts"
-import type { Result } from "../shared/result.ts"
+import { canAdopt, canConvert } from "../shared/actions.ts"
 import type { Settings, SettingsPort, SessionView } from "../shared/types.ts"
 import { openAdoptDialog, openConvertDialog, openProjectDialog } from "./dialogs.tsx"
 import { failureMessage } from "./i18n.ts"
@@ -17,18 +16,9 @@ import { KEYBINDS } from "./keybinds.ts"
 // targets the session routed at that moment; a failure becomes a toast and never an uncaught
 // rejection. The ids are local and stable: the host publishes them as `${plugin}.${id}`.
 
-/**
- * The Remove flow: the session to delete and the folder it lives in, which the flow owns. It is not
- * part of `createWorkspaces` yet, so the registration accepts it as an optional member; once the
- * flow lands in `flows/workspaces.ts` with this shape, the intersection picks it up unchanged.
- */
-interface RemoveFlow {
-  remove(input: { sessionId: string; directory: string }): Promise<Result<null>>
-}
-
 /** The flows and ports the commands hand to their dialogs. */
 interface CommandDeps {
-  workspaces: ReturnType<typeof createWorkspaces> & Partial<RemoveFlow>
+  workspaces: ReturnType<typeof createWorkspaces>
   projects: ReturnType<typeof createProjects>
   convert: ReturnType<typeof createConvert>
   settings: SettingsPort
@@ -161,54 +151,6 @@ export function registerCommands<D>(ctx: SetupContext<D>, deps: CommandDeps): vo
   }))
 
   ctx.add(Command, (): Command => ({
-    id: "delete",
-    title: ctx.t("command.delete.title"),
-    description: ctx.t("command.delete.description"),
-    group: ctx.t("command.group"),
-    // Only a conversation folder inside the root can go; the root itself never does. Read as a
-    // getter so the palette re-evaluates it as the routed session changes.
-    get enabled() {
-      const { session, settings } = routed()
-      return canDelete(session, settings ? settings.root : null)
-    },
-    // Nothing is deleted here: the flow decides what may go and how, and the confirm is the user's
-    // last word before it runs.
-    run: async () => {
-      const { session, settings } = routed()
-      const root: string | null = settings ? settings.root : null
-      if (!session || !canDelete(session, root)) {
-        const blocked = deleteBlocked(session, root)
-        ctx.toast.show({ title: ctx.t("command.delete.title"), description: ctx.t(blocked) })
-        return
-      }
-      const remove = deps.workspaces.remove
-      if (!remove) {
-        // The flow has not landed in workspaces.ts yet: report it instead of failing silently.
-        failed(ctx.t("command.delete.title"), "unknown")
-        return
-      }
-      try {
-        const confirmed = await ctx.dialogs.confirm({
-          title: ctx.t("command.delete.title"),
-          description: ctx.t("dialog.delete.body"),
-          confirm: ctx.t("common.delete"),
-          cancel: ctx.t("common.cancel"),
-          danger: true,
-        })
-        if (!confirmed) return
-        const result = await remove({ sessionId: session.id, directory: session.directory })
-        if (!result.ok) {
-          failed(ctx.t("command.delete.title"), result.code, result.detail)
-          return
-        }
-        ctx.toast.show({ title: ctx.t("toast.deleted"), description: session.directory })
-      } catch {
-        failed(ctx.t("command.delete.title"), "unknown")
-      }
-    },
-  }))
-
-  ctx.add(Command, (): Command => ({
     id: "settings",
     title: ctx.t("command.settings.title"),
     description: ctx.t("command.settings.description"),
@@ -244,14 +186,4 @@ function adoptBlocked(session: SessionView | undefined, root: string | null): st
   if (session.busy) return "error.session.busy"
   if (!root) return "error.root.unavailable"
   return "error.adopted.nothing"
-}
-
-/**
- * Why Delete cannot run, as a catalog key: the converted part of `canDelete`, in the order the user
- * can act on. The caller has already found the command unavailable.
- */
-function deleteBlocked(session: SessionView | undefined, root: string | null): string {
-  if (!session) return "error.session.notFound"
-  if (!root) return "error.root.unavailable"
-  return "error.delete.failed"
 }

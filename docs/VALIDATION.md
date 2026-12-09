@@ -240,7 +240,7 @@ Settings → search **Scratch Chats**, or the **Scratch Chat Settings** command.
 |---|---|
 | Open | Page shows Root folder (default path or "Not set yet"), Show conversation actions, the shortcut readout |
 | Change the root to a throwaway folder, create a session, restart the app | The session lands under the new root; the setting survives the restart |
-| Toggle "Show conversation actions" off | Adopt and Delete disappear from the palette for the current conversation |
+| Toggle "Show conversation actions" off | Adopt disappears from the palette for the current conversation |
 | Clear the root | It reads as unset; the default root comes back on next use |
 
 The value lives in `plugin.<id>.prefs` in `drafts.sqlite`, so "persists across restarts" also proves the

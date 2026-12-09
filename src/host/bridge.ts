@@ -1,4 +1,4 @@
-import { isConflictError, isSessionNotFoundError } from "@opencode/client"
+import { isConflictError } from "@opencode/client"
 import type { MountedSession, SessionRef, SetupContext } from "@opencode/plugin/gui"
 import { scratchFs } from "../shared/ipc.ts"
 import { fail, ok, type Result } from "../shared/result.ts"
@@ -58,7 +58,6 @@ export function createBridge(ctx: BridgeContext): Bridge {
       mkdirs: (path) => ctx.main(fsIpc).mkdirs({ path }),
       copyTree: (from, to) => ctx.main(fsIpc).copyTree({ from, to }),
       removeTree: (path) => ctx.main(fsIpc).removeTree({ path }),
-      removeTreeChecked: (path, root) => ctx.main(fsIpc).removeTreeChecked({ path, root }),
       gitInit: (path) => ctx.main(fsIpc).gitInit({ path }),
     },
     clients: {
@@ -67,7 +66,6 @@ export function createBridge(ctx: BridgeContext): Bridge {
         vcsInit: (directory) => vcsInit(ctx, serverId, directory),
         sessionGet: (sessionId) => sessionGet(ctx, serverId, sessionId),
         sessionMove: (sessionId, directory) => sessionMove(ctx, serverId, sessionId, directory),
-        sessionRemove: (sessionId) => sessionRemove(ctx, serverId, sessionId),
         projectList: () => projectList(ctx, serverId),
         projectUpdate: (projectId, input) => projectUpdate(ctx, serverId, projectId, input),
       }),
@@ -173,21 +171,6 @@ async function sessionMove(
     return ok(null)
   } catch (error) {
     return fail("session.move.failed", describe(error))
-  }
-}
-
-// A 404 is the port's not-found answer; every other failure stays a delete failure with the server's message.
-async function sessionRemove(
-  ctx: BridgeContext,
-  serverId: string,
-  sessionId: string,
-): Promise<Result<null>> {
-  try {
-    await client(ctx, serverId).session.remove({ sessionID: sessionId })
-    return ok(null)
-  } catch (error) {
-    if (isSessionNotFoundError(error)) return fail("session.notFound")
-    return fail("delete.failed", describe(error))
   }
 }
 

@@ -26,13 +26,6 @@ const MAX_NAME_ATTEMPTS = 50
 // The root keeps Rune's space ("Scratch Chat"); projects keep the hyphenated default.
 const ROOT_NAME = "Scratch Chat"
 
-// What Rune kept in `state.pendingDelete`: the host's own module owns the store, so the flow only
-// takes the two calls it needs and the caller decides whether there is any bookkeeping at all.
-export interface Bookkeeping {
-  addPendingDelete(directory: string): void
-  clearPendingDelete(directory: string): void
-}
-
 export interface WorkspacesDeps {
   fs: ScratchFsPort
   settings: SettingsPort
@@ -41,7 +34,6 @@ export interface WorkspacesDeps {
   // Optional so a host without session clients still builds; adopt then answers move.failed.
   // The GUI entry wires bridge.clients here.
   clients?: ClientPorts
-  bookkeeping?: Bookkeeping
   now?: () => number
 }
 
@@ -62,7 +54,6 @@ export interface Workspaces {
   ensureRoot(): Promise<Result<RootInfo>>
   newScratchChat(input: { prompt?: string }): Promise<Result<{ directory: string }>>
   adopt(input?: string | { name?: string; location?: string }): Promise<Result<{ directory: string }>>
-  remove(input: { sessionId: string; directory: string }): Promise<Result<null>>
   open(directory: string, prompt?: string): void
   list(): WorkspaceRow[]
 }
@@ -77,7 +68,6 @@ export function createWorkspaces(deps: WorkspacesDeps): Workspaces {
   const draft: DraftPort = deps.draft
   const sessions: SessionsPort = deps.sessions
   const clients: ClientPorts | undefined = deps.clients
-  const bookkeeping: Bookkeeping | undefined = deps.bookkeeping
   const now: () => number = typeof deps.now === "function" ? deps.now : () => Date.now()
 
   // Last root this instance resolved. Lets the synchronous entry points (open, list) work
@@ -365,92 +355,6 @@ export function createWorkspaces(deps: WorkspacesDeps): Workspaces {
     return ok({ directory })
   }
 
-  // Deletes a conversation's session and folder. Never outside the root, never the root itself.
-  // V2 has no unloadLocation: the session goes first, then the tree, and only the checked removal
-  // (realpath inside the root) is allowed to touch the disk.
-  async function remove(
-    input: { sessionId: string; directory: string },
-  ): Promise<Result<null>> {
-    try {
-      const sessionId: string =
-        input && typeof input.sessionId === "string" ? input.sessionId : ""
-      const directory: string =
-        input && typeof input.directory === "string" ? input.directory : ""
-
-      const ensured = await ensureRoot()
-      if (!ensured.ok) return carry(ensured)
-      const root: string = ensured.value.root
-
-      if (
-        directory.length === 0 ||
-        !isInsideRoot(root, directory) ||
-        samePath(root, directory)
-      ) {
-        return fail("path.notAbsolute")
-      }
-
-      const current: SessionView | undefined = sessions.current()
-      const live: SessionView | undefined =
-        current && current.id === sessionId ? current : undefined
-      if (live && live.busy) return fail("session.busy", sessionId)
-
-      const server: string | undefined = live ? live.server : sessions.primaryServerId()
-      const client = clients && server ? clients.clientFor(server) : null
-
-      if (sessionId) {
-        if (!client) return fail("server.unavailable")
-
-        // A session that is not routed here yet still reports a running turn through the client.
-        if (!live) {
-          try {
-            const check = await client.sessionGet(sessionId)
-            if (check.ok && check.value.busy) return fail("session.busy", sessionId)
-          } catch {
-            // A failed lookup is not proof of a live turn; the removal below decides.
-          }
-        }
-
-        let removedSession: Result<null>
-        try {
-          removedSession = await client.sessionRemove(sessionId)
-        } catch (error) {
-          removedSession = fail(
-            "delete.failed",
-            error instanceof Error ? error.message : String(error),
-          )
-        }
-        // A session the server no longer knows is fine: the folder is still ours to remove.
-        if (!removedSession.ok && removedSession.code !== "session.notFound") {
-          return fail(removedSession.code || "delete.failed", removedSession.detail)
-        }
-      }
-
-      let removedFolder = false
-      try {
-        removedFolder = await fs.removeTreeChecked(directory, root)
-      } catch {
-        removedFolder = false
-      }
-      if (!removedFolder) {
-        try {
-          bookkeeping?.addPendingDelete(directory)
-        } catch {
-          // Bookkeeping is best effort.
-        }
-        return fail("delete.locked", directory)
-      }
-
-      try {
-        bookkeeping?.clearPendingDelete(directory)
-      } catch {
-        // Bookkeeping is best effort.
-      }
-      return ok(null)
-    } catch (error) {
-      return fail("delete.failed", error instanceof Error ? error.message : String(error))
-    }
-  }
-
   // Opens a draft in an existing conversation folder. Synchronous: called from handlers.
   function open(directory: string, prompt?: string): void {
     try {
@@ -511,5 +415,5 @@ export function createWorkspaces(deps: WorkspacesDeps): Workspaces {
     }
   }
 
-  return { ensureRoot, newScratchChat, adopt, remove, open, list }
+  return { ensureRoot, newScratchChat, adopt, open, list }
 }

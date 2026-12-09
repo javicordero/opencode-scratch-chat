@@ -24,7 +24,6 @@ const EXPECTED_METHODS: readonly string[] = [
   "mkdirs",
   "copyTree",
   "removeTree",
-  "removeTreeChecked",
   "gitInit",
 ]
 
@@ -63,7 +62,7 @@ test("scratchFs: the token id follows ctx.id under the host rule", () => {
   assert.strictEqual(ownedBy("fs", RUNTIME_PLUGIN_ID), false)
 })
 
-test("ScratchFs: methods are exactly the eight fs methods", () => {
+test("ScratchFs: methods are exactly the seven fs methods", () => {
   assert.deepStrictEqual(Object.keys(ScratchFs.spec.methods).sort(), EXPECTED_METHODS.slice().sort())
   for (let i = 0; i < EXPECTED_METHODS.length; i += 1) {
     const name = EXPECTED_METHODS[i] as string
@@ -88,14 +87,6 @@ test("ScratchFs: exists rejects {} and accepts { path }", () => {
   const extra = decodeInput({ path: "C:\\x", extra: true }) as Record<string, unknown>
   assert.strictEqual(extra["path"], "C:\\x")
   assert.strictEqual("extra" in extra, false, "unknown keys must not survive decoding")
-})
-
-test("ScratchFs: removeTreeChecked requires path and root", () => {
-  const decodeInput = Schema.decodeUnknownSync(codec("removeTreeChecked", "input"))
-  assert.deepStrictEqual(decodeInput({ path: "C:\\x", root: "C:\\" }), { path: "C:\\x", root: "C:\\" })
-  assert.throws(() => decodeInput({}), Error, "{} has neither path nor root")
-  assert.throws(() => decodeInput({ path: "C:\\x" }), Error, "root is required")
-  assert.throws(() => decodeInput({ root: "C:\\" }), Error, "path is required")
 })
 
 test("ScratchFs: exists output is a boolean", () => {

@@ -21,8 +21,6 @@ export const en = {
   "command.settings.description": "The root folder, the defaults and the shortcut.",
   "command.adopt.title": "Convert to project…",
   "command.adopt.description": "Move this root conversation into a project folder of its own under Scratch Chats.",
-  "command.delete.title": "Delete conversation…",
-  "command.delete.description": "Delete this scratch conversation and its folder.",
 
   "surface.newSession": "New scratch chat",
   "surface.newProject": "New project",
@@ -54,9 +52,6 @@ export const en = {
   "dialog.adopt.location": "Location",
   "dialog.adopt.confirm": "Convert",
 
-  "dialog.delete.title": "Delete this scratch chat?",
-  "dialog.delete.body": "The conversation and its folder are deleted. This cannot be undone.",
-
   "settings.title": "Scratch Chats",
   "settings.description": "Where conversations live, and the shortcut.",
   "settings.root": "Root folder",
@@ -87,12 +82,10 @@ export const en = {
 
   "toast.newChat": "Scratch chat ready",
   "toast.adopted": "Moved into its own folder",
-  "toast.deleted": "Scratch chat deleted",
   "toast.converted": "Converted to a project: {{name}}",
   "toast.projectNoGit": "Project created without a Git repository",
 
   "common.cancel": "Cancel",
-  "common.delete": "Delete",
   "common.create": "Create",
   "common.convert": "Convert",
   "common.browse": "Choose…",
@@ -128,8 +121,6 @@ export const en = {
   "error.copy.partial": "The folder was copied, but the rest of the conversion failed.",
   "error.move.failed": "The conversation could not be moved. Its files are where they were.",
   "error.move.directoryMissing": "The destination folder is missing.",
-  "error.delete.locked": "The folder is in use and could not be deleted.",
-  "error.delete.failed": "The conversation could not be deleted.",
   "error.adopted.nothing": "This conversation is already in its own folder.",
   "error.convert.sameFolder": "Choose a folder outside the scratch chat.",
   "error.convert.unavailable": "Converting needs the desktop app; a browser window has no file access.",
@@ -183,8 +174,6 @@ export const es: Catalog = {
   "command.settings.description": "La carpeta raíz, los valores por defecto y el atajo.",
   "command.adopt.title": "Convertir en proyecto…",
   "command.adopt.description": "Mueve esta conversación de la raíz a una carpeta de proyecto propia dentro de Scratch Chats.",
-  "command.delete.title": "Eliminar conversación…",
-  "command.delete.description": "Elimina esta conversación de pruebas y su carpeta.",
 
   "surface.newSession": "Nuevo chat scratch",
   "surface.newProject": "Nuevo proyecto",
@@ -216,9 +205,6 @@ export const es: Catalog = {
   "dialog.adopt.location": "Ubicación",
   "dialog.adopt.confirm": "Convertir",
 
-  "dialog.delete.title": "¿Eliminar este chat de pruebas?",
-  "dialog.delete.body": "Se eliminan la conversación y su carpeta. No se puede deshacer.",
-
   "settings.title": "Scratch Chats",
   "settings.description": "Dónde viven las conversaciones y el atajo.",
   "settings.root": "Carpeta raíz",
@@ -249,12 +235,10 @@ export const es: Catalog = {
 
   "toast.newChat": "Chat de pruebas listo",
   "toast.adopted": "Movido a su propia carpeta",
-  "toast.deleted": "Chat de pruebas eliminado",
   "toast.converted": "Convertido en proyecto: {{name}}",
   "toast.projectNoGit": "Proyecto creado sin repositorio Git",
 
   "common.cancel": "Cancelar",
-  "common.delete": "Eliminar",
   "common.create": "Crear",
   "common.convert": "Convertir",
   "common.browse": "Elegir…",
@@ -290,8 +274,6 @@ export const es: Catalog = {
   "error.copy.partial": "La carpeta se copió, pero el resto de la conversión falló.",
   "error.move.failed": "No se pudo mover la conversación. Sus archivos siguen donde estaban.",
   "error.move.directoryMissing": "Falta la carpeta de destino.",
-  "error.delete.locked": "La carpeta está en uso y no se pudo eliminar.",
-  "error.delete.failed": "No se pudo eliminar la conversación.",
   "error.adopted.nothing": "Esta conversación ya está en su propia carpeta.",
   "error.convert.sameFolder": "Elige una carpeta fuera del chat de pruebas.",
   "error.convert.unavailable": "Convertir necesita la aplicación de escritorio; una ventana del navegador no tiene acceso a archivos.",

@@ -21,11 +21,6 @@ export interface ScratchFsPort {
   mkdirs(path: string): Promise<boolean>
   copyTree(from: string, to: string): Promise<boolean>
   removeTree(path: string): Promise<boolean>
-  /**
-   * Deletes the tree only when the real path (realpath, symlinks and junctions resolved) is inside the real root
-   * and is not the root itself. Otherwise it returns false and deletes nothing.
-   */
-  removeTreeChecked(path: string, root: string): Promise<boolean>
   gitInit(path: string): Promise<boolean>
 }
 
@@ -56,7 +51,6 @@ export interface SessionClientPort {
   vcsInit(directory: string): Promise<Result<"initialized" | "already">>
   sessionGet(sessionId: string): Promise<Result<{ directory: string; busy: boolean }>>
   sessionMove(sessionId: string, directory: string): Promise<Result<null>>
-  sessionRemove(sessionId: string): Promise<Result<null>>
   projectList(): Promise<Result<readonly ProjectInfo[]>>
   projectUpdate(projectId: string, input: { name: string }): Promise<Result<null>>
 }

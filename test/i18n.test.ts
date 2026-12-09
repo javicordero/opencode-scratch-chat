@@ -36,8 +36,6 @@ const ERROR_CODES: readonly string[] = [
   "copy.partial",
   "move.failed",
   "move.directoryMissing",
-  "delete.locked",
-  "delete.failed",
   "adopted.nothing",
   "convert.sameFolder",
   "convert.unavailable",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { canAdopt, canConvert, canDelete, suggestedName } from "../src/shared/actions.ts"
+import { canAdopt, canConvert, suggestedName } from "../src/shared/actions.ts"
 import type { SessionView } from "../src/shared/types.ts"
 
 // Ported from Rune actions.test.js: the palette predicates are pure, so no host is involved.
@@ -30,14 +30,6 @@ test("canAdopt: only a conversation at the root, not busy", () => {
   assert.strictEqual(canAdopt(OUTSIDE, ROOT), false)
   assert.strictEqual(canAdopt(null, ROOT), false)
   assert.strictEqual(canAdopt(AT_ROOT, ""), false)
-})
-
-test("canDelete: only a conversation folder strictly inside the root", () => {
-  assert.strictEqual(canDelete(IN_FOLDER, ROOT), true)
-  assert.strictEqual(canDelete(AT_ROOT, ROOT), false)
-  assert.strictEqual(canDelete(OUTSIDE, ROOT), false)
-  assert.strictEqual(canDelete(null, ROOT), false)
-  assert.strictEqual(canDelete(IN_FOLDER, ""), false)
 })
 
 test("canConvert: only a conversation folder strictly inside the root, not busy", () => {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { createWorkspaces, type Bookkeeping } from "../src/flows/workspaces.ts"
-import { isInsideRoot, joinPath, parentPath, workspaceName } from "../src/shared/paths.ts"
+import { createWorkspaces } from "../src/flows/workspaces.ts"
+import { joinPath, parentPath, workspaceName } from "../src/shared/paths.ts"
 import { fail, ok, type Result } from "../src/shared/result.ts"
 import type {
   ClientPorts,
@@ -27,8 +27,6 @@ interface FsState {
   mkdirs: string[]
   gitInits: string[]
   removed: string[]
-  checked: [string, string][]
-  locked: Set<string>
   gitInitOk: boolean
   // When set, mkdirs waits on it so a test can hold a root check in flight.
   gate: Promise<void> | null
@@ -43,8 +41,6 @@ function makeFs(init: Partial<FsState> = {}): { fs: ScratchFsPort; state: FsStat
     mkdirs: [],
     gitInits: [],
     removed: [],
-    checked: [],
-    locked: new Set<string>(),
     gitInitOk: true,
     gate: null,
     ...init,
@@ -64,14 +60,6 @@ function makeFs(init: Partial<FsState> = {}): { fs: ScratchFsPort; state: FsStat
     copyTree: async (): Promise<boolean> => true,
     removeTree: async (path: string): Promise<boolean> => {
       state.removed.push(path)
-      state.existing.delete(path)
-      return true
-    },
-    // Realpath semantics of the host: only a path inside the root, and not the root, is deleted.
-    removeTreeChecked: async (path: string, root: string): Promise<boolean> => {
-      state.checked.push([path, root])
-      if (state.locked.has(path)) return false
-      if (!isInsideRoot(root, path)) return false
       state.existing.delete(path)
       return true
     },
@@ -112,24 +100,6 @@ function makeDraft(): { port: DraftPort; state: DraftState } {
   return { port, state }
 }
 
-interface BookkeepingState {
-  added: string[]
-  cleared: string[]
-}
-
-function makeBookkeeping(): { port: Bookkeeping; state: BookkeepingState } {
-  const state: BookkeepingState = { added: [], cleared: [] }
-  const port: Bookkeeping = {
-    addPendingDelete: (directory: string): void => {
-      state.added.push(directory)
-    },
-    clearPendingDelete: (directory: string): void => {
-      state.cleared.push(directory)
-    },
-  }
-  return { port, state }
-}
-
 function makeSessions(rows: SessionView[], primary: string | undefined): SessionsPort {
   return {
     current: (): SessionView | undefined => rows[0],
@@ -150,8 +120,6 @@ interface SdkState {
   reported: string | null
   moved: { id: string; directory: string }[]
   gets: string[]
-  removeCode: string | null
-  removed: string[]
 }
 
 function makeClients(init: Partial<SdkState> = {}): { clients: ClientPorts; state: SdkState } {
@@ -162,8 +130,6 @@ function makeClients(init: Partial<SdkState> = {}): { clients: ClientPorts; stat
     reported: null,
     moved: [],
     gets: [],
-    removeCode: null,
-    removed: [],
     ...init,
   }
   const client: SessionClientPort = {
@@ -181,11 +147,6 @@ function makeClients(init: Partial<SdkState> = {}): { clients: ClientPorts; stat
     sessionMove: async (sessionId: string, directory: string): Promise<Result<null>> => {
       if (state.moveCode) return fail(state.moveCode, directory)
       state.moved.push({ id: sessionId, directory })
-      return ok(null)
-    },
-    sessionRemove: async (sessionId: string): Promise<Result<null>> => {
-      state.removed.push(sessionId)
-      if (state.removeCode) return fail(state.removeCode, sessionId)
       return ok(null)
     },
     projectList: async (): Promise<Result<readonly { id: string; canonical: string; name: string }[]>> =>
@@ -214,14 +175,12 @@ function make(overrides: {
   const primary: string | undefined = "primary" in overrides ? overrides.primary : "srv-1"
   const sessions = makeSessions(overrides.rows ?? [], primary)
   const clients = makeClients(overrides.sdk)
-  const bookkeeping = makeBookkeeping()
   const workspaces = createWorkspaces({
     fs,
     settings: settings.port,
     draft: draft.port,
     sessions,
     clients: clients.clients,
-    bookkeeping: bookkeeping.port,
     now: () => STAMP,
   })
   return {
@@ -230,7 +189,6 @@ function make(overrides: {
     settings,
     draft: draft.state,
     sdkState: clients.state,
-    bookkeeping: bookkeeping.state,
   }
 }
 
@@ -806,130 +764,4 @@ test("adopt: without a client port it fails closed and rolls back", async () => 
 
   expectCode(await workspaces.adopt(), "move.failed")
   assert.strictEqual(state.removed.length, 1)
-})
-
-
-
-// --- remove -----------------------------------------------------------------
-
-test("remove: a folder outside the root, the root itself or an empty path is path.notAbsolute", async () => {
-  const outside = make({
-    root: ROOT,
-    rows: [session({ id: "s1", directory: "C:\\Other\\chat" })],
-    fsState: rootState(),
-  })
-  expectCode(
-    await outside.workspaces.remove({ sessionId: "s1", directory: "C:\\Other\\chat" }),
-    "path.notAbsolute",
-  )
-  assert.deepStrictEqual(outside.fsState.checked, [], "the disk was touched")
-  assert.deepStrictEqual(outside.sdkState.removed, [])
-
-  const atRoot = make({ root: ROOT, rows: [session({ id: "s1", directory: ROOT })], fsState: rootState() })
-  expectCode(await atRoot.workspaces.remove({ sessionId: "s1", directory: ROOT }), "path.notAbsolute")
-  assert.deepStrictEqual(atRoot.fsState.checked, [])
-
-  const empty = make({ root: ROOT, rows: [], fsState: rootState() })
-  expectCode(await empty.workspaces.remove({ sessionId: "s1", directory: "" }), "path.notAbsolute")
-  assert.deepStrictEqual(empty.fsState.checked, [])
-})
-
-test("remove: a busy session is session.busy and nothing is touched", async () => {
-  const directory = joinPath(ROOT, "2026-12-08-chat")
-  const { workspaces, fsState, sdkState, bookkeeping } = make({
-    root: ROOT,
-    rows: [session({ id: "s1", directory, busy: true })],
-    fsState: { existing: new Set([ROOT, joinPath(ROOT, ".git"), directory]) },
-  })
-
-  expectCode(await workspaces.remove({ sessionId: "s1", directory }), "session.busy")
-  assert.deepStrictEqual(sdkState.removed, [], "the session was deleted while busy")
-  assert.deepStrictEqual(fsState.checked, [], "the folder was touched while busy")
-  assert.deepStrictEqual(bookkeeping.added, [])
-  assert.strictEqual(fsState.existing.has(directory), true)
-})
-
-test("remove: deletes the session and then the folder, clearing any pending delete", async () => {
-  const directory = joinPath(ROOT, "2026-12-08-chat")
-  const { workspaces, fsState, sdkState, bookkeeping } = make({
-    root: ROOT,
-    rows: [session({ id: "s1", directory })],
-    fsState: { existing: new Set([ROOT, joinPath(ROOT, ".git"), directory]) },
-  })
-
-  const removed = await workspaces.remove({ sessionId: "s1", directory })
-  assert.ok(removed.ok, "expected ok, got " + JSON.stringify(removed))
-  assert.strictEqual(removed.ok ? removed.value : "x", null)
-  assert.deepStrictEqual(sdkState.removed, ["s1"])
-  assert.deepStrictEqual(fsState.checked, [[directory, ROOT]], "the removal was not root-checked")
-  assert.strictEqual(fsState.existing.has(directory), false)
-  assert.deepStrictEqual(bookkeeping.cleared, [directory])
-  assert.deepStrictEqual(bookkeeping.added, [])
-})
-
-test("remove: a locked folder is delete.locked and goes to the pending deletes", async () => {
-  const directory = joinPath(ROOT, "2026-12-08-chat")
-  const { workspaces, fsState, sdkState, bookkeeping } = make({
-    root: ROOT,
-    rows: [session({ id: "s1", directory })],
-    fsState: {
-      existing: new Set([ROOT, joinPath(ROOT, ".git"), directory]),
-      locked: new Set([directory]),
-    },
-  })
-
-  expectCode(await workspaces.remove({ sessionId: "s1", directory }), "delete.locked")
-  assert.deepStrictEqual(sdkState.removed, ["s1"], "the session should already be gone")
-  assert.deepStrictEqual(bookkeeping.added, [directory])
-  assert.deepStrictEqual(bookkeeping.cleared, [])
-  assert.strictEqual(fsState.existing.has(directory), true, "a locked folder must stay")
-})
-
-test("remove: a session the server no longer knows is tolerated and the folder still goes", async () => {
-  const directory = joinPath(ROOT, "2026-12-08-chat")
-  const { workspaces, fsState, sdkState, bookkeeping } = make({
-    root: ROOT,
-    rows: [session({ id: "s1", directory })],
-    fsState: { existing: new Set([ROOT, joinPath(ROOT, ".git"), directory]) },
-    sdk: { removeCode: "session.notFound" },
-  })
-
-  const removed = await workspaces.remove({ sessionId: "s1", directory })
-  assert.ok(removed.ok, "expected ok, got " + JSON.stringify(removed))
-  assert.deepStrictEqual(sdkState.removed, ["s1"])
-  assert.strictEqual(fsState.existing.has(directory), false)
-  assert.deepStrictEqual(bookkeeping.cleared, [directory])
-})
-
-test("remove: any other session error keeps the folder and returns the server code", async () => {
-  const directory = joinPath(ROOT, "2026-12-08-chat")
-  const { workspaces, fsState, sdkState, bookkeeping } = make({
-    root: ROOT,
-    rows: [session({ id: "s1", directory })],
-    fsState: { existing: new Set([ROOT, joinPath(ROOT, ".git"), directory]) },
-    sdk: { removeCode: "session.failed" },
-  })
-
-  expectCode(await workspaces.remove({ sessionId: "s1", directory }), "session.failed")
-  assert.deepStrictEqual(sdkState.removed, ["s1"])
-  assert.deepStrictEqual(fsState.checked, [], "the folder was removed after a failed session delete")
-  assert.strictEqual(fsState.existing.has(directory), true)
-  assert.deepStrictEqual(bookkeeping.added, [])
-  assert.deepStrictEqual(bookkeeping.cleared, [])
-})
-
-test("remove: a running turn the routed session does not show is still session.busy", async () => {
-  const directory = joinPath(ROOT, "2026-12-08-chat")
-  const other = session({ id: "s9", directory: ROOT })
-  const { workspaces, fsState, sdkState } = make({
-    root: ROOT,
-    rows: [other],
-    fsState: { existing: new Set([ROOT, joinPath(ROOT, ".git"), directory]) },
-    sdk: { getBusy: true },
-  })
-
-  expectCode(await workspaces.remove({ sessionId: "s1", directory }), "session.busy")
-  assert.deepStrictEqual(sdkState.gets, ["s1"])
-  assert.deepStrictEqual(sdkState.removed, [])
-  assert.deepStrictEqual(fsState.checked, [])
 })

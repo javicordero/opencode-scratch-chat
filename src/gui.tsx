@@ -36,7 +36,6 @@ export default Plugin.define({
       draft: bridge.draft,
       sessions: bridge.sessions,
       clients: bridge.clients,
-      bookkeeping,
     })
     const projects = createProjects({
       fs: bridge.fs,

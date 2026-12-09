@@ -5,7 +5,7 @@ versions follow `package.json`.
 
 ## [1.0.0] - 2026-12-09
 
-The first version of the V2 port: the three flows plus adopt and delete, the settings page, six commands, the
+The first version of the V2 port: the three flows plus adopt, the settings page, five commands, the
 titlebar and composer surfaces and both catalogs. Not published. The bundle builds and the unit suite
 passes; nothing has been run in the app yet — see [`STATUS.md`](STATUS.md).
 
@@ -29,10 +29,9 @@ passes; nothing has been run in the app yet — see [`STATUS.md`](STATUS.md).
 - `src/flows/`: a new scratch chat (root with one `.git`, dated folder name, project registered,
   draft opened), a new project anywhere (dialog, validation, `git init`, draft), a conversion (copy,
   `git init`, one `session.move`, verified after the move; the source is never deleted), adopt (a
-  conversation at the root moved into its own folder, with rollback before the move), the deletion of
-  a conversation with its folder (`realpath`, `session.remove`, `pendingDeletes` when locked) and the
+  conversation at the root moved into its own folder, with rollback before the move) and the
   root group renamed to "Scratch Chats" once per project (`bookkeeping.renamed`).
-- `src/ui/`: six commands (`new`, `project`, `convert`, `adopt`, `delete`, `settings`), two `TitlebarItem`s,
+- `src/ui/`: five commands (`new`, `project`, `convert`, `adopt`, `settings`), two `TitlebarItem`s,
   the conditional `ComposerPill`, the conversation location menu, the strip under the window while the
   root is unset, the Settings page, the two dialogs with their pure form model, the English and
   Spanish catalogs, the stylesheet, the declared icons, and the display-only path formatting helpers.
@@ -47,7 +46,7 @@ passes; nothing has been run in the app yet — see [`STATUS.md`](STATUS.md).
   "draft/borrador" appears nowhere in the UI. The icons are Rune's (`prompt`, `grid-plus`, `comment`,
   `folder-add-left`).
 - **Shortcuts:** `mod+alt+shift+n` for a new scratch chat, `mod+alt+shift+m` for a new project,
-  `mod+shift+c` for a conversion and `mod+shift+e` for adopt, with none for settings or delete. They are
+  `mod+shift+c` for a conversion and `mod+shift+e` for adopt, with none for settings. They are
   rebindable in **Settings › Shortcuts** and persist in the host's `settings.v3`, not in
   `opencode.json`. `ctrl+alt` is deliberately avoided: on Windows it is **AltGr**, and the input
   composer consumes the letter before the chord reaches the command (observed in Rune).
@@ -60,11 +59,17 @@ passes; nothing has been run in the app yet — see [`STATUS.md`](STATUS.md).
 - The filesystem is native `node:fs` in the main process behind Ipc (Rune shelled out to
   `cmd.exe`/`robocopy`), and Rune's `Store.Value` + signal is a declared store.
 
+### Removed
+
+- **Delete conversation.** The command, its confirmation dialog, the `delete.*` error codes and the
+  pending-delete bookkeeping are not part of this release: the flow was dropped by decision (see
+  [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) §12). Deleting a chat is the host's own job.
+
 ### Not ported
 
-A sidebar of the plugin's own (V2 exposes four slots and no sidebar), an animation of its own, and a
-background retry of `pendingDeletes` (Rune has none either). The root is still created on first use,
-not at start-up. Each is recorded in [`docs/PARITY.md`](docs/PARITY.md).
+A sidebar of the plugin's own (V2 exposes four slots and no sidebar) and an animation of its own. The
+root is still created on first use, not at start-up. Each is recorded in
+[`docs/PARITY.md`](docs/PARITY.md).
 
 ### Notes
 

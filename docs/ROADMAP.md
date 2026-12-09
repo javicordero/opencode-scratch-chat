@@ -50,8 +50,9 @@ windows, the bundle's start-up cost, and the 2.4.5 app against the 2.4.6 SDK. Th
 ## Open decisions
 
 1. **Publish or not.** F5 stays closed until the user says otherwise.
-2. **Adopt and Delete.** Rune has both; the port has the pure predicates for Adopt
-   (`src/shared/actions.ts`) and no flow. See [LIMITATIONS.md](LIMITATIONS.md) §12.
+2. **Delete conversation.** Closed: dropped by decision. Rune has it; this port has no command,
+   dialog or pending-delete bookkeeping, and no phase plans it. Adopt is implemented. See
+   [LIMITATIONS.md](LIMITATIONS.md) §12.
 3. **Root project rename.** Rune renamed the root to "Scratch Chats"; the port does not, and
    `project.update` is the endpoint for it.
 4. **Two implementations.** Keeping Rune 1.x and this port alive in parallel means double bugs,

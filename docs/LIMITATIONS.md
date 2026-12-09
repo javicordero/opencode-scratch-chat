@@ -32,7 +32,7 @@ does not promise one. See [ARCH.md](ARCH.md) §5.
 
 ## 3. The session's "..." menu takes no plugin items
 
-**What happens.** Rune hung convert, adopt and delete off the conversation row and the header menu.
+**What happens.** Rune hung convert and adopt off the conversation row and the header menu.
 In V2, `ctx.add(MenuItem, { menu })` accepts only `session.panel`, `server.add` and `server.row`; the
 header's built-in "..." menu is not extensible.
 
@@ -135,17 +135,18 @@ which is the opposite of the point.
 **What is left.** Use the host's permission settings when real isolation is needed. The plugin never
 writes anything at the root except `.git` and conversation folders.
 
-## 12. Adopt and Delete are not part of this port
+## 12. Deleting a conversation is not part of this port
 
-**What happens.** Rune also adopts a session born at the root and deletes a chat with its folder
-(including the `delete.locked` best-effort path). The V2 port's phases cover the three flows,
-settings and i18n; adopt and delete are not in them.
+**What happens.** Rune also deletes a chat with its folder (including the `delete.locked` best-effort
+path). The V2 port does not: the command, its confirmation dialog, the `delete.*` error codes and the
+pending-delete bookkeeping were removed by decision. Adopt, the other half of the old item, is kept.
 
-**Why.** Scope: they were not needed to prove the API (see PORT-V2 §6). Their absence is a decision,
-not a capability gap; the pure predicates for Adopt are already in `src/shared/actions.ts`.
+**Why.** Scope: Delete was not needed to prove the API (see PORT-V2 §6), and the decision is to leave
+the destructive flow out rather than carry it half-verified.
 
-**What is left.** A later phase can port them over the same Ipc (`removeTree` and `session.move`
-already exist). Until then, deleting a chat is the host's own job and its folder stays on disk.
+**What is left.** Deleting a chat is the host's own job and its folder stays on disk. The Ipc already
+has `removeTree` (used by the conversion rollback), so it could be ported later, but no phase plans
+it.
 
 ## 13. Window state only in the declared store
 

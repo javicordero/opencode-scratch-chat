@@ -64,7 +64,6 @@ function makeFs(init: Partial<FsState> = {}): { fs: ScratchFsPort; state: FsStat
     },
     copyTree: async (): Promise<boolean> => true,
     removeTree: async (): Promise<boolean> => true,
-    removeTreeChecked: async (): Promise<boolean> => true,
     gitInit: async (path: string): Promise<boolean> => {
       state.gitCalls.push(path)
       if (state.gitOutcome === "throw") throw new Error(state.gitMessage)
@@ -90,7 +89,6 @@ function makeClients(
     },
     sessionGet: async () => fail("not.used"),
     sessionMove: async () => fail("not.used"),
-    sessionRemove: async () => fail("not.used"),
     projectList: async () => ok<readonly { id: string; canonical: string; name: string }[]>([]),
     projectUpdate: async () => ok<null>(null),
   }
