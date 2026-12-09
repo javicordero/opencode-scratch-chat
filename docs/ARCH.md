@@ -1,0 +1,231 @@
+# Architecture
+
+How the Scratch Chat port fits OpenCode Desktop V2, how the code is layered, and which decisions
+are the port's own. Written against the V2 GUI SDK **2.4.6** and the target app **2.4.5**. Status
+markers: **[in repo]** the code exists here; **[verified]** read in the SDK or app source, or executed
+on this machine; **[unverified]** assumed and to be confirmed against a running app. Build and test
+results live in [ROADMAP §Verification](ROADMAP.md#verification).
+
+The work plan behind this port lives outside this repository, in
+`C:\Users\Usuario\Desktop\opencode-rune-plugins\PORT-V2.md`. That file is the source for API
+equivalences, gaps and phase criteria; this document records the resulting design.
+
+## 1. What the plugin is
+
+A GUI plugin that turns "start a scratch conversation" into one click:
+
+1. One workspace root, `%LOCALAPPDATA%\Scratch Chat` by default, with **one** `.git`, so every
+   conversation folder underneath resolves to the same server project.
+2. Each conversation gets its own subfolder of that root, so the agent's working directory is
+   private to that conversation.
+3. Two more flows: *Convert to Project* (copy a scratch chat into a folder of its own, `git init`,
+   move the session) and *New project* (a folder anywhere, `git init`, a chat inside).
+
+Non-goals: a second sidebar, HTML injection into the host's own chrome, a fork of OpenCode, global
+config changes, background polling, an own database, and any security boundary between chats.
+
+## 2. Entry and bundle
+
+The plugin is a package whose `./gui-experimental` export is **one prebuilt CommonJS file**
+(`dist/gui-experimental.cjs`, built by `gui()` from `@opencode/plugin/gui/vite`). The app evaluates
+that file's default export in **every window** and **once in the desktop main process**, and calls
+the matching side. **[verified]** (`packages/plugin/src/gui/vite.ts`, `host.ts`; docs "One file, two
+processes").
+
+```ts
+// src/gui.tsx
+export default Plugin.define({
+  stores: { prefs: Store.global(SettingsSchema, initial) },
+  i18n: { en, es },
+  icons: { scratch: SCRATCH_SVG },
+  os: ["windows"],
+  setup(ctx) { /* windows: settings, bridge, flows, commands, slots, dialogs, settings page */ },
+  main,            // registers the ScratchFs Ipc
+})
+```
+
+**[in repo]**. Consequences that shape the code:
+
+- **Setup is synchronous by contract.** The host rejects a setup that returns a thenable, so the
+  entry builds the settings port, the bridge, the three flows and the UI registrations in one
+  synchronous pass. `ctx` is read inside each call, never captured: the bridge looks the server up
+  per invocation, because the SDK hands out a fresh client after a restart or re-authentication.
+- **No work in module scope.** The bundle is evaluated again for each new window; a throw there would
+  fail the plugin before anything registers. Imports are the only work.
+- **Two process worlds.** `node:fs` and `node:child_process` are inert placeholders in a window;
+  `solid-js` and the window UI modules are placeholders in the main process.
+- **The id is the host's.** `Plugin.define` declares no id; the host uses the server plugin's id as
+  `ctx.id`. A GUI-only package has no server half, so that id is the npm package name,
+  `opencode-scratch-chat`.
+
+### The Ipc id
+
+The desktop main process accepts an Ipc id only when it equals the plugin's id or starts with
+`<pluginId>.` (`packages/desktop/src/main/plugin/host.ts:750`). The port therefore declares
+`ScratchFs` as **`opencode-scratch-chat.fs`**. **[verified in code, not executed]**
+
+Consequence: the id is hard-coded, while `ctx.id` follows the package name. Renaming the package (or
+publishing it under another name) silently stops `main` from registering the Ipc, and every
+filesystem call then rejects. The name is part of the contract; see
+[LIMITATIONS.md](LIMITATIONS.md) §22.
+
+## 3. Layers
+
+```text
+src/gui.tsx        Plugin.define: wiring only, no logic
+src/ui/            Solid JSX: commands, slots, dialogs, settings, strip, catalogs, styles, icons, format
+src/flows/         the three use cases, on the ports below
+src/host/          adapters over ctx: settings store and bridge (fs, sessions, clients, picker, toast)
+src/shared/        types, Result, pure paths, actions, Ipc contract
+src/main/          node:fs and git behind Ipc
+```
+
+| Layer | May import | May not import | Why it is separate |
+| --- | --- | --- | --- |
+| `shared/` | `effect` (Schema, for the Ipc contract) | any `ctx`, any host API, `solid-js` | Runs under plain `node --test`, with no window and no app. |
+| `main/` | `node:*` | `@opencode/plugin/gui` window APIs, `solid-js` | Its modules are ordinary async functions, callable from tests and from the Ipc adapter. |
+| `host/` | `ctx`, `shared/` ports | `node:*` (except types) | The only place that knows the SDK's shapes; keeps `ctx` out of the flows. |
+| `flows/` | `shared/`, the host ports | `ctx` directly, `node:*` | Naming, root and conversion rules stay testable and reviewable. |
+| `ui/` | `solid-js`, `ctx.ui`, the ports | `node:*` | Rendering and registration only: no filesystem access, no second copy of the rules. |
+
+The boundary is the port interfaces in `src/shared/types.ts` **[in repo]**: `ScratchFsPort`,
+`SettingsPort`, `DraftPort`, `SessionsPort`, `ClientPorts`/`SessionClientPort`, `PickPort`,
+`ToastPort`. The bridge implements them over `ctx`; the flows and the UI only see the interfaces.
+`Result<T>` (`src/shared/result.ts`) keeps Rune's shape — `{ ok: true, value }` or
+`{ ok: false, code, detail }` — so the error codes and the catalogs carry over.
+
+`src/ui/format.ts` holds display-only helpers (path shortening, surrogate-safe truncation). They are
+pure, so they test under Node; nothing in them reads the clock or the disk.
+
+## 4. Filesystem and Git in `main`, through Ipc
+
+The window can neither touch the disk nor spawn a process: `node:fs` and `node:child_process` are
+inert, the protocol's `fs` group has read/list/find/write/watch but **no copy, no remove, no
+mkdir**, and the only tree-creating HTTP call (`POST /api/experimental/fs/write`) cannot copy a
+directory. So the plugin defines its own Ipc contract and implements it in `main`:
+
+```ts
+export const ScratchFs = Ipc.define({
+  id: "opencode-scratch-chat.fs",
+  methods: {
+    localAppData: { output: Schema.String },
+    exists: { input: Schema.Struct({ path: Schema.String }), output: Schema.Boolean },
+    isDirectory: { … }, mkdirs: { … }, copyTree: { … }, removeTree: { … }, gitInit: { … },
+  },
+})
+```
+
+**[in repo]** in `src/shared/ipc.ts`; the main entry registers it with `ctx.provide(ScratchFs, {...})`
+and the bridge calls `ctx.main(ScratchFs)`. Per the SDK, a window call waits for `main` and rejects
+when it cannot answer — on the web, while `main` is off or failed, or when a method throws.
+**[verified]** (`context.ts`, `main`).
+
+Realisation choices in `src/main/` **[in repo]**, tested in `test/main-fs.test.ts`:
+
+- `localAppData()` reads `LOCALAPPDATA`, falls back to `<home>\AppData\Local` on Windows, and throws
+  elsewhere rather than guessing a directory.
+- `mkdirs` is `fs.mkdir(recursive: true)` plus a check that the result is a directory.
+- `copyTree` is `fs.cp` with `recursive: true, force: false, errorOnExist: true`: a destination that
+  exists — or appears between the check and the copy — fails instead of merging, so *Convert* can
+  never write over files the user already has. No `robocopy`, no shell.
+- `removeTree` accepts a missing path as success and refuses a filesystem root.
+- `gitInit` spawns `git init` with a separate argv, `shell: false` and the directory as `cwd`, so a
+  path with spaces arrives intact. Re-running it on a repository is success (`git init` exits 0).
+- Every path must be absolute; a relative one throws (`requireAbsolute`), because the plugin never
+  wants a path resolved against an unexpected cwd.
+
+## 5. Window state
+
+One store, `prefs`:
+
+```ts
+export const stores = { prefs: Store.global(SettingsSchema, initial) }
+```
+
+- The value is an Effect `Schema.Struct` (`root: string | null`, `showActions: boolean`,
+  `location: string | null`), stored under `plugin.<id>.prefs`.
+- Rune's `settings` shape is mirrored; Rune's `bookkeeping` (renamed projects, pending deletes) is
+  not ported.
+- **No `from` migration.** Rune's keys live under a different plugin id, and Rune never published a
+  V2 build, so there is nothing reliable to import; the port starts from defaults. Revisit when the
+  id is settled. See [LIMITATIONS.md](LIMITATIONS.md) §13.
+- Reads are normalized (`normalizeSettings`): an old, partial or malformed value, or an empty string,
+  becomes the default instead of leaking into a path. `update` applies a patch, normalizes, and skips
+  a write when nothing changed.
+
+## 6. Commands, slots and surfaces
+
+**[in repo]** in `src/ui/`:
+
+| Surface | What it is |
+| --- | --- |
+| Command `new` (`mod+shift+n`) | New scratch session in a folder of its own. |
+| Command `project` (`mod+alt+n`) | Opens the *Start New Project* dialog. |
+| Command `convert` (`mod+shift+c`) | Opens *Convert to Project* for the routed session; blocked with a reason when it does not apply. |
+| Command `settings` (`mod+alt+comma`) | `ctx.layout.settings("settings")`. |
+| Slot `session.header` | A compact icon button for *Convert to Project* while the routed session is inside the root and idle. |
+| Slot `session.location.menu` | *Copy path* and *Convert to Project* rows for the conversation's directory. |
+| Slot `window.bottom` | A strip shown only while the root is unset, with a button to the settings page. |
+| `SettingsPage` id `settings` | Root folder, show-actions switch, default project folder, shortcuts. |
+| Dialogs | The host's own dialog and fields, driven by `ui/dialog-model.ts` (pure form state and validation). |
+| `icons.scratch` | One declarative SVG, registered before setup. |
+
+Keybinds are the host's `Command.bind` strings, parsed by the app's `parseStroke`; the defaults avoid
+the host's own chords and the user can change them in **Settings > Shortcuts**. The catalogs are
+inline (`en`, `es`), because the SDK has no locale files.
+
+## 7. Data layout and naming
+
+```text
+%LOCALAPPDATA%\Scratch Chat\     <- settings.root, created on first use
+  .git\                          <- one repository for the whole root, no commits, no remote
+  2026-12-08-my-chat\            <- one conversation
+```
+
+- Folder name `<YYYY-MM-DD>-<slug>`, local date, slug of the first prompt, `-2`, `-3`… on
+  collision. `workspaceName` and `slugify` are pure and tested; see §20 of the limitations for the
+  cap.
+- Nothing but `.git` and conversation folders is written at the root. An `AGENTS.md` or a config
+  there would reach every conversation, because the server walks upward.
+- `validateName` / `validateDirectory` reject reserved device names, `<>:"/\|?*%`, control
+  characters, trailing dot or space, relative paths and wildcards before any disk call.
+
+## 8. Decisions taken without the user
+
+Choices the port made on its own, each reversible and each with its reason:
+
+1. **Root `%LOCALAPPDATA%\Scratch Chat`** (with the space), not `Scratch-Chat`: it keeps Rune's
+   folder, so the layout and the documentation stay the same. The project default stays
+   `Scratch-Chat-Projects` because a proposed folder is easier to type without spaces.
+2. **`git init` in `main` for the root**, not `vcs.init`: the endpoint initialises the *project*
+   directory and answers 409 both for "already a repository" and for "inside another one", so it
+   cannot guarantee one `.git` at the root.
+3. **`os: ["windows"]`**: the plugin's work runs in the desktop main process and its path rules are
+   Windows-only; the SDK supports the field and the host treats a listed OS as desktop-only, so the
+   plugin simply does not load elsewhere.
+4. **No store migration**: Rune's keys are under another id and no V2 build of Rune exists.
+5. **`ToastPort` as a subset**: `info` maps to the host's `default` variant; the port does not expose
+   the `loading` variant or the handle (`dismiss`/update). The flows are short and report one
+   outcome, so a handle would be unused.
+
+## 9. Verified against assumed
+
+| Claim | Evidence | State |
+| --- | --- | --- |
+| The bundle is one CJS file, evaluated per window and once in `main` | `packages/plugin/src/gui/vite.ts`, `host.ts` | [verified] |
+| `ctx.main(token)` waits for `main` and rejects on the web or when `main` throws | `packages/plugin/src/gui/context.ts` | [verified] |
+| An Ipc id must be `<pluginId>` or start with `<pluginId>.` | `packages/desktop/src/main/plugin/host.ts:750` | [verified in code] |
+| Four public slots, no sidebar slot | `registries.ts`, `builtin.ts` | [verified] |
+| `fs`/`child_process` are inert in a window; no tree-copy endpoint exists | SDK docs, `packages/protocol/src/groups/fs.ts` | [verified] |
+| `OPENCODE_CONFIG_DIR` redirects the config root | `packages/util/src/global.ts:79`; `opencode debug paths config` | [verified by execution] |
+| `Store.global` accepts this schema and persists under `plugin.<id>.prefs` | `desktop/src/main/plugin/storage.ts`; `host-apis.ts` | [unverified] until the plugin runs |
+| `vcs.init` returns 409 inside another repository and leaves the tree intact | `packages/core/src/vcs.ts` | [verified by reading], [unverified by running] |
+| `session.move` accepts `{ directory }` and returns 204 | `packages/protocol/src/groups/session.ts` | [verified by reading] |
+| The flows work end to end in the packaged app | — | [unverified]; see `docs/VALIDATION.md` |
+
+## 10. Sources
+
+- Port plan and API equivalences: `opencode-rune-plugins/PORT-V2.md` (outside this repo).
+- SDK: `opencode-server/packages/plugin/src/gui/{plugin,declarations,context,host-apis,registries,builtin,vite,core}.ts`.
+- GUI docs: `opencode-server/services/site/src/docs/content/build/plugins/gui/index.mdx`.
+- Rune, for the rules this port keeps: `opencode-rune-plugins/scratch-chat/docs/ARCH.md`.
