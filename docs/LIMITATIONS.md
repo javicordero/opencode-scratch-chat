@@ -112,16 +112,25 @@ is returned the destination must never be deleted, because the session may alrea
 `location.directory` is the target, roll back a copied tree **only before** the move, and never
 delete anything after it. The exact effect of each `delivery` value is *unverified*.
 
-## 10. Windows first
+## 10. Cross-platform coverage
 
-**What happens.** Path rules, reserved device names, drive and UNC handling and the tests are
-written for Windows. Nothing on macOS or Linux has been run, and `%LOCALAPPDATA%` is the root's
-base.
+**What works.** The plugin declares `os: ["windows", "macos", "linux"]` (the SDK spells macOS
+`macos`), so the host loads it on every desktop OS, and the bundle is the same on all three. The
+Ipc uses portable `node:fs` calls and a plain `git` spawn, and the default root follows the platform:
+`%LOCALAPPDATA%\Scratch Chat` on Windows, `~/Library/Application Support/Scratch Chat` on macOS and
+`$XDG_DATA_HOME/Scratch Chat` (or `~/.local/share/Scratch Chat` when the variable is unset) on Linux. The
+root is configurable in Settings.
 
-**Why.** The target app and every verification so far are Windows.
+**Rules that stay platform-specific.** `validateDirectory` models Windows drive letters and UNC
+shares; on macOS and Linux it accepts POSIX absolute paths instead. Reserved device names
+(`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`) are a Windows rule and are still rejected
+on every OS, so a folder created elsewhere stays usable on Windows. Path comparison folds case on
+Windows and macOS, whose default filesystems are case-insensitive, and compares exactly on Linux.
 
-**What is left.** The plugin declares `os: ["windows"]`, so the host does not load it elsewhere; the
-path rules stay Windows-only until someone ports and tests them.
+**What is left.** Manual validation in the app has only been done on Windows; the macOS and Linux
+runs are pending, including the app's install paths there. CI builds and tests on
+`windows-latest`, `ubuntu-latest` and `macos-latest` with Node 24, which is not the same as running
+the app.
 
 ## 11. Not a sandbox
 
@@ -219,7 +228,7 @@ code.
 `validateDirectory`, and `workspaces`/`convert` re-check with `isInsideRoot` before touching disk.
 Code that adds a call site owns that check.
 
-## 18. Extended-length (`\\?\`) and device paths are not supported
+## 18. Extended-length (`\\?\`) and device paths are not supported (Windows-only)
 
 **What happens.** `validateDirectory` accepts drive and UNC paths. An extended-length path
 (`\\?\C:\...`) or a device path (`\\.\...`) is not modelled: the leading `?`/`.` becomes an ordinary
@@ -228,9 +237,10 @@ segment, so comparisons against a root and the directory the server reports can 
 **Why.** Windows tooling normally reports paths without the prefix, and Rune never handled them.
 
 **What is left.** Avoid the prefix in the settings page. A path that arrives with it may pass
-validation and then fail to match an existing project.
+validation and then fail to match an existing project. The form is Windows-only:
+macOS and Linux paths have no `\\?\` or `\\.\` prefix.
 
-## 19. Windows filename aliases are not modelled
+## 19. Windows filename aliases are not modelled (Windows-only)
 
 **What happens.** The checks cover what Rune covered: reserved device names (with or without an
 extension), illegal characters, a trailing dot or space on the name. They do not fold the other
@@ -241,7 +251,9 @@ strings to `samePath`.
 **Why.** Parity with Rune; modelling the filesystem's alias rules is a project of its own.
 
 **What is left.** The free-name probe (`exists`) catches the collision that matters when creating a
-folder; comparisons between two stored paths may still miss an alias.
+folder; comparisons between two stored paths may still miss an alias. These aliases are Windows
+forms; none of these Windows alias rules is applied on macOS or Linux (case folding is covered in
+§10).
 
 ## 20. `workspaceName` caps at `-999`, and the flow stops at 50 attempts
 
@@ -271,15 +283,15 @@ as `local`, and `ctx.id` is `local` there.
 executed in the real app: if a host ever assigned different ids per process, the bridge would reject
 again. The previous failure (a hard-coded npm name) is gone.
 
-## 22. Nothing has been verified in the real app
+## 22. The app run is Windows-only so far
 
-**What happens.** All of the above is read from the SDK and the app source, plus unit tests of the pure
-layers. No flow has been run in a window, no bundle has been installed, and no store has survived a
-restart.
+**What happens.** Manual validation in the app has been done on Windows only. macOS and Linux are
+unverified: no flow, Ipc call or store has been exercised there, and the POSIX path rules have no
+app run behind them yet.
 
-**Why.** The manual script exists ([VALIDATION.md](VALIDATION.md)) but its own §0 predates the entry.
+**Why.** The target app and every manual run so far are Windows; CI builds and tests on the three
+OS, which is not the same as launching the app.
 
-**What is left.** The bundle builds, so run [VALIDATION.md](VALIDATION.md) from §2 in a throwaway
-config root and record the result in [ROADMAP §Verification](ROADMAP.md#verification). Until then,
-treat every Ipc, store and flow assumption here as unconfirmed; [STATUS.md](../STATUS.md) keeps the
-list.
+**What is left.** Run [VALIDATION.md](VALIDATION.md) on macOS and Linux and record the result in
+[ROADMAP §Verification](ROADMAP.md#verification). Until then, treat the Ipc, store and flow
+assumptions here as unconfirmed on those platforms; [STATUS.md](../STATUS.md) keeps the list.

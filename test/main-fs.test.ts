@@ -27,16 +27,19 @@ function gitAvailable(): boolean {
   return probe.status === 0
 }
 
-test("localAppData: absolute path, with the documented fallback", () => {
+test("localAppData: absolute path on every OS, with the documented fallback", () => {
   assert.ok(path.isAbsolute(localAppData()), localAppData())
 
   const saved = process.env.LOCALAPPDATA
   delete process.env.LOCALAPPDATA
   try {
+    // Every supported OS resolves a default root from the home directory: none throws.
+    assert.doesNotThrow(() => localAppData())
+    assert.ok(path.isAbsolute(localAppData()), localAppData())
     if (process.platform === "win32") {
       assert.strictEqual(localAppData(), path.join(os.homedir(), "AppData", "Local"))
-    } else {
-      assert.throws(() => localAppData(), /LOCALAPPDATA/)
+    } else if (process.platform === "darwin") {
+      assert.strictEqual(localAppData(), path.join(os.homedir(), "Library", "Application Support"))
     }
   } finally {
     if (saved !== undefined) process.env.LOCALAPPDATA = saved

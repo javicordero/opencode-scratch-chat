@@ -36,14 +36,18 @@ export type KeybindString = Key | `${Modifier}+${Key}` | `${Modifier}+${Modifier
  * The default keybinds of the plugin's commands, by the name each `Command` takes its `bind` from,
  * at Rune's parity.
  *
- * Why `mod` and not `ctrl`: on Windows `ctrl+alt` is AltGr, and a chord that spells it out is
- * swallowed by the compositor before the letter arrives — AltGr+letter types a character instead of
- * firing the bind, and `ctrl+alt+n` never reaches the app. `mod` is Cmd on macOS and Ctrl
- * elsewhere, so the same chord stays reachable on every OS, and the extra `shift` keeps it out of
- * the plain AltGr space.
+ * Why `mod+shift` and never `alt`: `mod` is Cmd on macOS and Ctrl elsewhere, so the same chord
+ * stays reachable on every OS. On Windows and Linux `ctrl+alt` is AltGr on European layouts: the
+ * compositor swallows it before the letter arrives, so AltGr+letter types a character instead of
+ * firing the bind. On macOS `option+shift+letter` can produce a dead key for the same reason.
+ * `shift` keeps each chord out of the plain `mod+letter` space.
+ *
+ * `c`, `i`, `j` and `u` are avoided as final keys: `mod+shift+c` copies in terminals and is
+ * "Inspect element" in DevTools, `mod+shift+i` and `mod+shift+j` open DevTools, and
+ * `mod+shift+u` is IBus on Linux.
  *
  * None of them collides with the host: `packages/app/src` binds no chord with these modifier sets
- * for n, m or c. It takes `mod+alt` for b, l, o, g, `[`, `]`, `.` and w
+ * for n, m or e. It takes `mod+alt` for b, l, o, g, `[`, `]`, `.` and w
  * (`new-session/workspace/selector.tsx:89`, `new-session/commands.tsx:46`,
  * `new-session/view.tsx:214`, `session/commands/use-session-commands.tsx:756`, `:764`, `:772`,
  * `shell/commands/command.test.ts:95`, `shell/titlebar/titlebar.tsx:593`), and `mod+shift` for a,
@@ -52,11 +56,11 @@ export type KeybindString = Key | `${Modifier}+${Key}` | `${Modifier}+${Modifier
  */
 export const KEYBINDS = {
   /** Opens a new scratch conversation in its own folder under the scratch root. */
-  newChat: "mod+alt+shift+n",
+  newChat: "mod+shift+n",
   /** Starts a project folder anywhere and opens a new chat inside it. */
-  newProject: "mod+alt+shift+m",
+  newProject: "mod+shift+m",
   /** Converts the current conversation into a project folder of its own. */
-  convert: "mod+shift+c",
+  convert: "mod+shift+e",
 } as const satisfies Readonly<
   Record<"newChat" | "newProject" | "convert", KeybindString>
 >

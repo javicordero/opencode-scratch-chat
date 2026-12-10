@@ -6,12 +6,17 @@ import {
   inspectDestination,
   overlapsRoot,
 } from "../src/flows/destination.ts"
-import { joinPath } from "../src/shared/paths.ts"
+import { joinPath, parentPath } from "../src/shared/paths.ts"
 import type { ScratchFsPort } from "../src/shared/types.ts"
 
 // The destination policy on its own: no session, no dialog, an in-memory filesystem.
 
-const WORK = "C:\\Work"
+// Fixtures use the host's own path model, so parent walks and root checks mean the same on
+// win32, darwin and linux.
+const PLATFORM: "win32" | "darwin" | "linux" =
+  process.platform === "win32" ? "win32" : process.platform === "darwin" ? "darwin" : "linux"
+const BASE = PLATFORM === "win32" ? "C:\\Users\\someone\\AppData\\Local" : "/home/me/.local/share"
+const WORK = PLATFORM === "win32" ? "C:\\Work" : "/Work"
 const TARGET = joinPath(WORK, "mi-chat")
 
 interface FsState {
@@ -34,7 +39,7 @@ function makeFs(init: Partial<FsState> = {}): { fs: ScratchFsPort; state: FsStat
     ...init,
   }
   const fs: ScratchFsPort = {
-    localAppData: async (): Promise<string> => "C:\\Users\\someone\\AppData\\Local",
+    localAppData: async (): Promise<string> => BASE,
     exists: async (path: string): Promise<boolean> => state.existing.has(path),
     isDirectory: async (path: string): Promise<boolean> => state.dirs.has(path),
     isEmpty: async (path: string): Promise<boolean> =>
@@ -97,7 +102,7 @@ test("inspectDestination: a final destination that is a file is path.notDirector
 })
 
 test("findWorkTree: the nearest ancestor with a .git entry, or null", async () => {
-  const outer = "C:\\Repo"
+  const outer = joinPath(WORK, "Repo")
   const inner = joinPath(outer, "team")
   const { fs } = makeFs({
     existing: new Set([outer, inner, joinPath(outer, ".git")]),
@@ -134,11 +139,21 @@ test("ensureRepository: a false or thrown git call is git.failed", async () => {
 })
 
 test("overlapsRoot: the root, its children and its ancestors collide; a sibling does not", () => {
-  const root = "C:\\Users\\someone\\Scratch Chat"
+  const root = joinPath(WORK, "Scratch Chat")
+  const parent = parentPath(root)
+  const grandparent = parentPath(parent)
   assert.strictEqual(overlapsRoot(root, root), true)
   assert.strictEqual(overlapsRoot(root, joinPath(root, "chat")), true)
-  assert.strictEqual(overlapsRoot(root, "C:\\Users\\someone"), true)
-  assert.strictEqual(overlapsRoot(root, "C:\\Users"), true)
-  assert.strictEqual(overlapsRoot(root, "C:\\Projects"), false)
-  assert.strictEqual(overlapsRoot(root, "C:\\Users\\someone\\Other"), false)
+  assert.strictEqual(overlapsRoot(root, parent), true)
+  assert.strictEqual(overlapsRoot(root, grandparent), true)
+  assert.strictEqual(overlapsRoot(root, joinPath(grandparent, "Projects")), false)
+  assert.strictEqual(overlapsRoot(root, joinPath(parent, "Other")), false)
+})
+
+test("overlapsRoot: \"/\" contains a POSIX project but not a Windows path", () => {
+  const posix: boolean = PLATFORM !== "win32"
+  // isInsideRoot("/", x) is true only on darwin/linux: win32 has no segment-less root.
+  assert.strictEqual(overlapsRoot("/", "/home/me/project"), posix)
+  // A written Windows path is not absolute on POSIX, and has no drive on win32 here either.
+  assert.strictEqual(overlapsRoot("/", "C:\\project"), false)
 })

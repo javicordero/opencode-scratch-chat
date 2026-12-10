@@ -52,6 +52,25 @@ test("shortenPath: keeps a UNC share intact", () => {
   assert.ok(tight.includes("..."), tight)
 })
 
+test("shortenPath: POSIX paths keep the last segment", () => {
+  const support: string = "/Users/me/Library/Application Support/Scratch Chat"
+  const out: string = expectShortened(support, 48)
+  assert.strictEqual(out, "/Users/me/Library/Application Su.../Scratch Chat")
+  assert.ok(out.endsWith("/Scratch Chat"), out)
+
+  // No head room: the tail survives and the leading slash goes with the elided head.
+  const home: string = expectShortened("/home/me/Scratch Chat", 16)
+  assert.strictEqual(home, ".../Scratch Chat")
+})
+
+test("shortenPath: a POSIX double-slash root is kept, never tripled", () => {
+  // format does not know the platform: "//" is read as a share root and kept as written.
+  const out: string = expectShortened("//home/me/Scratch Chat", 20)
+  assert.strictEqual(out, "//home/me/...ch Chat")
+  assert.ok(out.startsWith("//home/me/"), out)
+  assert.ok(!out.slice(2).includes("//"), "doubled separators: " + out)
+})
+
 test("shortenPath: a trailing separator never doubles the join", () => {
   const withSlash: string =
     "C:\\Users\\someone\\Desktop\\open-code-scratch-chat\\Scratch Chat\\"

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { isInsideRoot } from "../src/shared/paths.ts"
+import { createPathRules, isInsideRoot, type PathPlatform, type PathRules } from "../src/shared/paths.ts"
 import {
   applyField,
   errorField,
@@ -16,7 +16,19 @@ import {
 // The dialogs' pure model: the form state, the validation codes Rune used, and which field a code
 // paints. Nothing here renders or touches the host.
 
-const LOCATION = "C:\\Work"
+// The model is bound to the host's path rules and CI runs this file on Windows, macOS and Linux,
+// so every path expectation is derived from the same rules the host uses, never from one OS.
+function hostPlatform(): PathPlatform {
+  if (process.platform === "win32") return "win32"
+  if (process.platform === "darwin") return "darwin"
+  return "linux"
+}
+
+const RULES: PathRules = createPathRules(hostPlatform())
+
+// An absolute location on this host.
+const LOCATION = RULES.platform === "win32" ? "C:\\Work" : "/work"
+const JOINED = LOCATION + RULES.separator + "app"
 
 function form(name: string, location: string): DialogForm {
   return { kind: "project", name, location }
@@ -50,10 +62,10 @@ test("applyField replaces one field and leaves the given form untouched", () => 
   assert.deepEqual(named, { kind: "project", name: "other", location: LOCATION })
   assert.deepEqual(before, { kind: "project", name: "app", location: LOCATION })
   assert.notEqual(named, before)
-  assert.deepEqual(applyField(before, "location", "C:\\Elsewhere"), {
+  assert.deepEqual(applyField(before, "location", LOCATION + RULES.separator + "elsewhere"), {
     kind: "project",
     name: "app",
-    location: "C:\\Elsewhere",
+    location: LOCATION + RULES.separator + "elsewhere",
   })
 })
 
@@ -86,9 +98,9 @@ test("validateForm rejects illegal, reserved and trailing characters in the name
 test("validateForm rejects a relative location and one with wildcards", () => {
   const relative = validateForm(form("app", "Work"))
   assert.equal(relative.ok === false && relative.code, "path.notAbsolute")
-  const wildcard = validateForm(form("app", "C:\\Work\\*"))
+  const wildcard = validateForm(form("app", LOCATION + RULES.separator + "*"))
   assert.equal(wildcard.ok === false && wildcard.code, "path.notAbsolute")
-  const question = validateForm(form("app", "C:\\Work\\chat?"))
+  const question = validateForm(form("app", LOCATION + RULES.separator + "chat?"))
   assert.equal(question.ok === false && question.code, "path.notAbsolute")
   const empty = validateForm(form("app", ""))
   assert.equal(empty.ok === false && empty.code, "path.notAbsolute")
@@ -104,8 +116,13 @@ test("validateForm passes a valid form through unchanged", () => {
     ok: true,
     value: { name: "app", location: LOCATION },
   })
+  // A UNC share is an absolute directory only on Windows.
   const unc = validateForm(form("app", "\\\\server\\share"))
-  assert.equal(unc.ok, true)
+  if (RULES.platform === "win32") {
+    assert.equal(unc.ok, true)
+  } else {
+    assert.equal(unc.ok === false && unc.code, "path.notAbsolute")
+  }
 })
 
 test("fieldError paints only the field the code names", () => {
@@ -140,44 +157,61 @@ test("previewPath joins the parent and the name, and shows the parent alone othe
   assert.equal(previewPath(form("", "")), "")
   assert.equal(previewPath(form("", LOCATION)), LOCATION)
   assert.equal(previewPath(form("app", "")), "")
-  assert.equal(previewPath(form("app", LOCATION)), "C:\\Work\\app")
-  assert.equal(previewPath(form("  app  ", "C:\\Work\\")), "C:\\Work\\app")
+  assert.equal(previewPath(form("app", LOCATION)), JOINED)
+  assert.equal(previewPath(form("  app  ", LOCATION + RULES.separator)), JOINED)
 })
 
-const ROOT = "C:\\Users\\someone\\Downloads"
+const ROOT = RULES.platform === "win32" ? "C:\\Users\\someone\\Downloads" : "/home/someone/Downloads"
+const ROOT_PARENT = RULES.parentPath(ROOT)
+const ROOT_LEAF = "Downloads"
+const DRIVE = RULES.platform === "win32" ? "C:\\" : "/"
+const TEMP = RULES.platform === "win32" ? "C:\\temp" : "/tmp"
+const PROJECT = RULES.platform === "win32" ? "C:\\Projects" : "/home/someone/Projects"
+const DESKTOP = RULES.platform === "win32" ? "C:\\Users\\someone\\Desktop" : "/home/someone/Desktop"
 
 test("usableProjectLocation never pre-fills the scratch root or a folder inside it", () => {
   // The root and its children would stay in the Scratch Chats project: the root's parent is used.
-  assert.equal(usableProjectLocation(ROOT, ROOT), "C:\\Users\\someone")
-  assert.equal(usableProjectLocation(ROOT + "\\2026-12-09-chat", ROOT), "C:\\Users\\someone")
-  assert.equal(usableProjectLocation("c:\\users\\someone\\downloads\\chat", ROOT), "C:\\Users\\someone", "case is folded")
+  assert.equal(usableProjectLocation(ROOT, ROOT), ROOT_PARENT)
+  assert.equal(usableProjectLocation(ROOT + RULES.separator + "2026-12-09-chat", ROOT), ROOT_PARENT)
+  // Case folding is the host's: NTFS/APFS read the lowered path as the root, Linux keeps it.
+  const lowered = ROOT.toLowerCase()
+  const folds = RULES.samePath(ROOT, lowered)
+  assert.equal(
+    usableProjectLocation(lowered, ROOT),
+    folds ? ROOT_PARENT : lowered,
+    folds ? "case is folded" : "case is exact",
+  )
   // A real project parent, or no root to compare against, passes through.
-  assert.equal(usableProjectLocation("C:\\Projects", ROOT), "C:\\Projects")
-  assert.equal(usableProjectLocation("C:\\Projects", null), "C:\\Projects")
-  assert.equal(usableProjectLocation("  C:\\Projects  ", ROOT), "C:\\Projects")
+  assert.equal(usableProjectLocation(PROJECT, ROOT), PROJECT)
+  assert.equal(usableProjectLocation(PROJECT, null), PROJECT)
+  assert.equal(usableProjectLocation("  " + PROJECT + "  ", ROOT), PROJECT)
   // Nothing saved (or nothing valid) falls back to the root's parent, never the root.
-  assert.equal(usableProjectLocation(null, ROOT), "C:\\Users\\someone")
-  assert.equal(usableProjectLocation("", ROOT), "C:\\Users\\someone")
-  assert.equal(usableProjectLocation("   ", ROOT), "C:\\Users\\someone")
-  assert.equal(usableProjectLocation("relative", ROOT), "C:\\Users\\someone")
-  // A root with no parent (a drive) or not absolute can only leave the field empty.
-  assert.equal(usableProjectLocation("C:\\temp", "C:\\"), "")
+  assert.equal(usableProjectLocation(null, ROOT), ROOT_PARENT)
+  assert.equal(usableProjectLocation("", ROOT), ROOT_PARENT)
+  assert.equal(usableProjectLocation("   ", ROOT), ROOT_PARENT)
+  assert.equal(usableProjectLocation("relative", ROOT), ROOT_PARENT)
+  // A root with no parent (a drive or share root) or not absolute can only leave the field empty.
+  assert.equal(usableProjectLocation(TEMP, DRIVE), "")
   assert.equal(usableProjectLocation(null, "Downloads"), "")
   assert.equal(usableProjectLocation(null, null), "")
+  // A POSIX root contains every absolute POSIX path, so nothing under it is proposed either.
+  assert.equal(usableProjectLocation("/tmp/x", "/"), "")
 })
 
 test("projectDialogSeed never opens on the root, even when the name is the root's leaf", () => {
   assert.deepEqual(projectDialogSeed(null, ROOT, "app1"), {
-    location: "C:\\Users\\someone",
+    location: ROOT_PARENT,
     root: ROOT,
   })
   // The root's parent plus the root's own leaf rebuilds the root: the field opens empty instead.
-  assert.deepEqual(projectDialogSeed(null, ROOT, "Downloads"), { location: "", root: ROOT })
+  assert.deepEqual(projectDialogSeed(null, ROOT, ROOT_LEAF), { location: "", root: ROOT })
   // A saved Desktop is kept: the named folder lands outside the root.
-  assert.deepEqual(projectDialogSeed("C:\\Users\\someone\\Desktop", ROOT, "app1"), {
-    location: "C:\\Users\\someone\\Desktop",
+  assert.deepEqual(projectDialogSeed(DESKTOP, ROOT, "app1"), {
+    location: DESKTOP,
     root: ROOT,
   })
+  // The POSIX root has no parent: the field opens empty rather than on "/".
+  assert.deepEqual(projectDialogSeed(null, "/", "app1"), { location: "", root: "/" })
 })
 
 test("a convert dialog opens clean and flags a final folder at or inside the root", () => {
@@ -194,9 +228,9 @@ test("a convert dialog opens clean and flags a final folder at or inside the roo
 
   // The parent is outside, but the name rebuilds the root itself.
   const rebuildsRoot = applyField(
-    applyField(opened, "location", "C:\\Users\\someone"),
+    applyField(opened, "location", ROOT_PARENT),
     "name",
-    "Downloads",
+    ROOT_LEAF,
   )
   assert.equal(fieldError(rebuildsRoot, "location", null), "convert.sameFolder")
   assert.equal(validateForm(rebuildsRoot).ok, false)

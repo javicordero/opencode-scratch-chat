@@ -51,12 +51,14 @@ nativa, que va más allá de un plugin. No representa el plugin actual.)
 Todo está en el grupo de la paleta **Scratch Chats**; las dos acciones de sesión también aparecen en
 la franja bajo la ventana.
 
-| Acción | También en | Atajo (Windows) |
+| Acción | También en | Atajo |
 | --- | --- | --- |
-| Nuevo chat scratch | Franja bajo la ventana | `Ctrl+Alt+Shift+N` |
-| Nuevo proyecto | Franja bajo la ventana | `Ctrl+Alt+Shift+M` |
-| Convertir en proyecto | Píldora del compositor | `Ctrl+Shift+C` |
+| Nuevo chat scratch | Franja bajo la ventana | `Mod+Shift+N` |
+| Nuevo proyecto | Franja bajo la ventana | `Mod+Shift+M` |
+| Convertir en proyecto | Píldora del compositor | `Mod+Shift+E` |
 | Ajustes de Scratch Chat | Página de ajustes | ninguno |
+
+`Mod` es Ctrl en Windows y Linux, y Cmd en macOS.
 
 La píldora del compositor se oculta mientras la conversación está trabajando. El menú de ubicación de
 la conversación añade **Copiar ruta**, y la página de ajustes contiene la carpeta raíz, el interruptor
@@ -65,15 +67,14 @@ de Git y las dos filas de atajos.
 Las tres acciones tienen atajos por defecto, y todos se pueden reasignar o borrar en
 **Ajustes › Atajos** del host; las filas de la página de ajustes del plugin son solo informativas. El
 host los guarda en su propio `settings.v3`, no en `opencode.json`. Los valores por defecto usan `mod`
-(Ctrl en Windows) con un `shift` extra: en Windows `Ctrl+Alt` es **AltGr** y el compositor se queda
-con la letra antes de que el atajo la vea, así que el `shift` extra mantiene la combinación fuera del
-AltGr simple.
+(Ctrl en Windows y Linux, Cmd en macOS) con `shift`, y ninguno escribe `ctrl+alt`: en Windows eso es
+**AltGr** y el compositor se queda con la letra antes de que el atajo la vea.
 
 ## Ajustes
 
 | Ajuste | Por defecto | Qué hace |
 | --- | --- | --- |
-| Carpeta raíz | `%LOCALAPPDATA%\Scratch Chat` | Dónde viven los chats scratch. Se crea al primer uso; cámbiala cuando quieras. |
+| Carpeta raíz | La carpeta de datos del SO (ver [Requisitos](#requisitos)) | Dónde viven los chats scratch. Se crea al primer uso; cámbiala cuando quieras. |
 | Inicializar Git en proyectos nuevos | Activado | Ejecuta `git init` cuando el flujo Nuevo proyecto crea una carpeta. Desactivado, la carpeta se crea sin repositorio. |
 | Filas de atajos de Nuevo chat scratch y Convertir en proyecto | — | Solo informativas; cambia o borra las combinaciones en Ajustes › Atajos. |
 
@@ -84,8 +85,10 @@ Estas preferencias viven en el almacén `prefs` del propio plugin, no en `openco
 - **OpenCode Desktop V2** con la API de plugins de interfaz. Compilado contra el SDK
   `@opencode/plugin` **2.4.6** (de npm); la app objetivo es **2.4.5**. La API GUI apareció por
   primera vez en 2.2.0. Fija la versión de la app: no hay `apiVersion` y el contrato es experimental.
-- **Windows 10/11.** El plugin declara `os: ["windows"]`; sus reglas de rutas, el trabajo de sistema
-  de archivos y las pruebas son Windows-first, y el host no lo carga en otro sistema.
+- **Windows 10/11, macOS o Linux.** El plugin declara `os: ["windows", "macos", "linux"]`. La raíz
+  de datos por defecto es `%LOCALAPPDATA%\Scratch Chat` en Windows,
+  `~/Library/Application Support/Scratch Chat` en macOS y `$XDG_DATA_HOME/Scratch Chat` en Linux
+  (`~/.local/share/Scratch Chat` si `XDG_DATA_HOME` no está definida); cámbiala en Ajustes.
 - **Git** en el `PATH`. Inicializa el repositorio de la raíz y el destino de una conversión.
 - **Node.js 20 o superior** para compilar el bundle (CI usa Node 24).
 
@@ -102,11 +105,11 @@ Instala el plugin Scratch Chat en OpenCode Desktop: añade "opencode-scratch-cha
 **npm:** [opencode-scratch-chat](https://www.npmjs.com/package/opencode-scratch-chat) 1.0.0 está
 publicado en npm:
 
-```powershell
+```sh
 npm install opencode-scratch-chat
 ```
 
-Después, añádelo a `%USERPROFILE%\.config\opencode\opencode.json` (la app lee `opencode.json(c)`,
+Después, añádelo a `~/.config/opencode/opencode.json` (la app lee `opencode.json(c)`,
 nunca `cli.json`):
 
 ```json
@@ -121,7 +124,7 @@ Reinicia la app. **Ajustes › Extensiones › Plugins** lista el plugin y si se
 
 1. Compila el bundle:
 
-   ```powershell
+   ```sh
    npm ci
    npm run build
    ```
@@ -129,7 +132,7 @@ Reinicia la app. **Ajustes › Extensiones › Plugins** lista el plugin y si se
    Escribe `dist/gui-experimental.cjs`, un único archivo CommonJS.
 
 2. Copia el bundle a una carpeta de plugins local, por ejemplo
-   `%USERPROFILE%\.config\opencode\plugins\local\gui-experimental.cjs`.
+   `~/.config/opencode/plugins/local/gui-experimental.cjs`.
 
 3. Apunta la configuración de la app a esa carpeta:
 
@@ -152,11 +155,15 @@ raíz temporal.
 ## Cómo organiza tus archivos
 
 ```text
-%LOCALAPPDATA%\Scratch Chat\     <- raíz de trabajo (cambiable en Ajustes)
-  .git\                          <- creado una vez, sin commits ni remoto
-  2026-12-08-chat\               <- una conversación
-  2026-12-08-chat-2\
+<root>/                          <- raíz de trabajo (cambiable en Ajustes)
+  .git/                          <- creado una vez, sin commits ni remoto
+  2026-12-08-chat/               <- una conversación
+  2026-12-08-chat-2/
 ```
+
+`<root>` es la carpeta de datos del SO: `%LOCALAPPDATA%\Scratch Chat` en Windows,
+`~/Library/Application Support/Scratch Chat` en macOS y `$XDG_DATA_HOME/Scratch Chat` en Linux
+(`~/.local/share/Scratch Chat` si `XDG_DATA_HOME` no está definida).
 
 - El nombre de la carpeta es `<AAAA-MM-DD>-<slug>`: la fecha local y un slug del prompt (`chat`
   cuando no hay ninguno), con `-2`, `-3`… cuando el nombre ya existe.
@@ -179,7 +186,7 @@ plugins después de actualizar. La lista completa está en
 
 ## Desarrollo
 
-```powershell
+```sh
 npm ci                  # toolchain fijado
 npm run build           # vite build -> dist/gui-experimental.cjs
 npx vite build --watch  # bucle de recompilación para una instalación local
@@ -188,8 +195,10 @@ npm test                # node --test "test/**/*.test.ts"
 npm run check           # typecheck + test
 ```
 
-CI ejecuta `npm ci`, `npm run check` y `npm run build` en `windows-latest`
-([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+CI ejecuta `npm ci`, `npm run check` y `npm run build` en `windows-latest`, `ubuntu-latest` y
+`macos-latest` con Node 24 ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)). La ejecución
+manual en la app está verificada solo en Windows; macOS y Linux siguen pendientes de validación
+manual.
 
 ### Estructura del repositorio
 

@@ -1,6 +1,6 @@
 # Status
 
-Scratch Chat for OpenCode Desktop V2, release 1.0.0 (2026-12-09). Windows, Node 24.22.3.
+Scratch Chat for OpenCode Desktop V2, release 1.1.0 (2026-12-10). Windows, macOS and Linux; Node 24.22.3 (CI: Node 24). Manual runs in the app are verified on Windows only; macOS and Linux are pending manual validation.
 
 ## Done and verified
 
@@ -51,9 +51,11 @@ cost; the **2.4.5** app against the **2.4.6** SDK.
 - **The host's own animation** is not inherited.
 ## Decisions taken without the user
 
-1. Root `%LOCALAPPDATA%\Scratch Chat`, with the space, for continuity with Rune.
+1. Root `%LOCALAPPDATA%\Scratch Chat` on Windows, `~/Library/Application Support/Scratch Chat` on
+   macOS and `$XDG_DATA_HOME/Scratch Chat` (or `~/.local/share/Scratch Chat`) on Linux, with the
+   space, for continuity with Rune.
 2. `git init` in the main process for the root, not `vcs.init`.
-3. `os: ["windows"]`.
+3. `os: ["windows", "macos", "linux"]`.
 4. Ipc id derived from `ctx.id` (`<id>.fs`), so it follows the install's runtime plugin id.
 5. No store migration from Rune. 6. `ToastPort` subset: `info` → `default`, no handle.
 

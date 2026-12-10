@@ -7,8 +7,29 @@ import os from "node:os"
 import path from "node:path"
 
 /**
+ * Whether `target` is absolute under `platform`'s rules. `path.isAbsolute` cannot be used because it
+ * follows the host: on Windows it also accepts drive-relative paths like `/foo` or `\foo`, which
+ * are rooted at the current drive, not at a known location.
+ *
+ * Windows accepts a drive-absolute path (`C:\foo`, `C:/foo`) or a UNC path with a share
+ * (`\\server\share`). POSIX accepts anything rooted at `/`.
+ *
+ * @param platform - The platform whose path rules apply.
+ * @param target - The path to check.
+ * @returns True when the path is absolute on that platform.
+ */
+function isAbsoluteOn(platform: NodeJS.Platform, target: string): boolean {
+  if (platform === "win32") {
+    return /^[A-Za-z]:[\\/]/.test(target) || /^[\\/]{2}[^\\/]+[\\/][^\\/]+/.test(target)
+  }
+  return target.startsWith("/")
+}
+
+/**
  * Checks that a caller-supplied path is absolute and returns it. The plugin only ever works with
  * absolute locations, so a relative path throws instead of resolving against an unexpected cwd.
+ * Absoluteness is judged by the running platform's rules, so on Windows `/foo` and `C:foo` are
+ * rejected (they are drive-relative) while `C:\foo` and `\\server\share\foo` pass.
  *
  * @param target - The path to check.
  * @param label - The input name, for the error message.
@@ -18,26 +39,67 @@ export function requireAbsolute(target: string, label: string): string {
   if (target.trim() === "") {
     throw new TypeError(label + " must be a non-empty path")
   }
-  if (!path.isAbsolute(target)) {
+  if (!isAbsoluteOn(process.platform, target)) {
     throw new TypeError(label + " must be an absolute path: " + target)
   }
   return target
 }
 
 /**
- * `%LOCALAPPDATA%`, the base of the default "Scratch Chat" root. Windows normally sets it, but a
- * stripped environment does not, so it falls back to `<home>/AppData/Local` (documented fallback).
- * On other platforms there is no such directory: rather than guessing one, it throws.
+ * Resolves the per-user data directory for `platform` from an injected environment and home, so
+ * every OS branch is testable from any machine.
+ *
+ * - Windows: `LOCALAPPDATA` when it is a non-empty absolute path, else `<home>/AppData/Local`.
+ * - macOS: `<home>/Library/Application Support`.
+ * - Linux and other POSIX systems: `XDG_DATA_HOME` when it is a non-empty absolute path (a
+ *   relative one is ignored, as the XDG spec requires), else `<home>/.local/share`.
+ *
+ * Empty or whitespace-only environment values are ignored. Throws only when neither the
+ * environment nor the home directory can provide a root.
+ *
+ * @param platform - The platform whose path rules and defaults apply.
+ * @param env - The environment to read (normally `process.env`).
+ * @param home - The user's home directory (normally `os.homedir()`).
+ * @returns An absolute directory path.
+ */
+export function localAppDataFor(
+  platform: NodeJS.Platform,
+  env: Record<string, string | undefined>,
+  home: string,
+): string {
+  const join = platform === "win32" ? path.win32.join : path.posix.join
+  const fromEnv = (name: string): string | undefined => {
+    const value = env[name]?.trim()
+    if (value === undefined || value === "") return undefined
+    return isAbsoluteOn(platform, value) ? value : undefined
+  }
+
+  if (platform === "win32") {
+    const local = fromEnv("LOCALAPPDATA")
+    if (local !== undefined) return local
+    if (home.trim() !== "") return join(home, "AppData", "Local")
+  } else if (platform === "darwin") {
+    if (home.trim() !== "") return join(home, "Library", "Application Support")
+  } else {
+    const xdg = fromEnv("XDG_DATA_HOME")
+    if (xdg !== undefined) return xdg
+    if (home.trim() !== "") return join(home, ".local", "share")
+  }
+
+  throw new Error(
+    "localAppData: cannot resolve a data directory on " +
+      platform +
+      ": the home directory is empty and no absolute LOCALAPPDATA/XDG_DATA_HOME is set",
+  )
+}
+
+/**
+ * `localAppDataFor` for the running process: the base of the default "Scratch Chat" root.
  *
  * @returns An absolute directory path.
  */
 export function localAppData(): string {
-  const fromEnv = process.env.LOCALAPPDATA
-  if (fromEnv !== undefined && fromEnv.trim() !== "") return path.resolve(fromEnv)
-  if (process.platform !== "win32") {
-    throw new Error("LOCALAPPDATA is not set and this platform has no AppData/Local directory")
-  }
-  return path.join(os.homedir(), "AppData", "Local")
+  return localAppDataFor(process.platform, process.env, os.homedir())
 }
 
 /**
@@ -137,7 +199,10 @@ export async function copyTree(from: string, to: string): Promise<boolean> {
 
 /**
  * Deletes `target` recursively; a missing path is success. Refuses a filesystem root (`C:\`, `/`),
- * which the plugin never owns and could never intend to delete.
+ * which the plugin never owns and could never intend to delete. The check runs on the resolved
+ * path, so spellings like `C:\Users\..\..`, `//` or `/./` are refused too, and on Windows it is
+ * case-insensitive. Deletes retry briefly, because antivirus and read-only files on Windows can
+ * hold a path for a moment (`EPERM`/`EBUSY`).
  *
  * @param target - An absolute path.
  * @returns True once nothing is left there.
@@ -145,9 +210,14 @@ export async function copyTree(from: string, to: string): Promise<boolean> {
  */
 export async function removeTree(target: string): Promise<boolean> {
   const dir = requireAbsolute(target, "path")
-  if (path.parse(dir).root === dir) {
+  const resolved = path.resolve(dir)
+  const root = path.parse(resolved).root
+  const atRoot =
+    resolved === root ||
+    (process.platform === "win32" && resolved.toLowerCase() === root.toLowerCase())
+  if (atRoot) {
     throw new Error("removeTree: refusing to remove a filesystem root: " + dir)
   }
-  await fs.rm(dir, { recursive: true, force: true })
+  await fs.rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   return true
 }

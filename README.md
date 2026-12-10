@@ -49,12 +49,14 @@ UI, which goes further than a plugin. It does not represent the current plugin.)
 Everything is in the palette group **Scratch Chats**; the two session actions also sit in the strip
 under the window.
 
-| Action | Also on | Shortcut (Windows) |
+| Action | Also on | Shortcut |
 | --- | --- | --- |
-| New scratch chat | Strip under the window | `Ctrl+Alt+Shift+N` |
-| Start New Project | Strip under the window | `Ctrl+Alt+Shift+M` |
-| Convert to Project | Composer pill | `Ctrl+Shift+C` |
+| New scratch chat | Strip under the window | `Mod+Shift+N` |
+| Start New Project | Strip under the window | `Mod+Shift+M` |
+| Convert to Project | Composer pill | `Mod+Shift+E` |
 | Scratch Chat Settings | Settings page | none |
+
+`Mod` is Ctrl on Windows and Linux, and Cmd on macOS.
 
 The composer pill is hidden while the conversation is busy. The conversation location menu adds
 **Copy path**, and the settings page carries the root folder, the Git switch and the two shortcut
@@ -63,14 +65,14 @@ rows.
 All three actions have default chords, and all of them can be rebound or cleared in
 **Settings › Shortcuts** of the host; the rows in the plugin's settings page are read-only. The host
 persists them in its own `settings.v3`, not in `opencode.json`. The defaults use `mod` (Ctrl on
-Windows) with an extra `shift`: `Ctrl+Alt` is **AltGr** on Windows, and the composer consumes the
-letter before the shortcut sees it, so the extra shift keeps the chord out of the plain AltGr space.
+Windows and Linux, Cmd on macOS) with `shift`, and none of them spells out `ctrl+alt`: on Windows
+that is **AltGr**, and the composer consumes the letter before the shortcut sees it.
 
 ## Settings
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| Root folder | `%LOCALAPPDATA%\Scratch Chat` | Where scratch chats live. Created on first use; change it at any time. |
+| Root folder | The OS data folder (see [Requirements](#requirements)) | Where scratch chats live. Created on first use; change it at any time. |
 | Initialize Git in new projects | On | Runs `git init` when the New Project flow creates a folder. Off creates the folder without a repository. |
 | New scratch chat and Convert to Project shortcut rows | — | Display only; change or clear the chords in Settings › Shortcuts. |
 
@@ -81,8 +83,10 @@ These preferences live in the plugin's own `prefs` store, not in `opencode.json`
 - **OpenCode Desktop V2** with the GUI plugin API. Built against the SDK `@opencode/plugin`
   **2.4.6** (from npm); the target app is **2.4.5**. The GUI API first appeared in 2.2.0. Pin the app
   version: there is no `apiVersion` and the contract is experimental.
-- **Windows 10/11.** The plugin declares `os: ["windows"]` and its path rules, filesystem work and
-  tests are Windows-first; the host does not load it elsewhere.
+- **Windows 10/11, macOS or Linux.** The plugin declares `os: ["windows", "macos", "linux"]`. The
+  default data root is `%LOCALAPPDATA%\Scratch Chat` on Windows,
+  `~/Library/Application Support/Scratch Chat` on macOS and `$XDG_DATA_HOME/Scratch Chat` on Linux
+  (`~/.local/share/Scratch Chat` when `XDG_DATA_HOME` is unset); change it in Settings.
 - **Git** on `PATH`. It initialises the root repository and the target of a conversion.
 - **Node.js 20 or newer** to build the bundle (CI uses Node 24).
 
@@ -99,11 +103,11 @@ Install the Scratch Chat plugin for OpenCode Desktop: add "opencode-scratch-chat
 **npm:** [opencode-scratch-chat](https://www.npmjs.com/package/opencode-scratch-chat) 1.0.0 is
 published on npm:
 
-```powershell
+```sh
 npm install opencode-scratch-chat
 ```
 
-Then list it in `%USERPROFILE%\.config\opencode\opencode.json` (the app reads `opencode.json(c)`,
+Then list it in `~/.config/opencode/opencode.json` (the app reads `opencode.json(c)`,
 never `cli.json`):
 
 ```json
@@ -118,7 +122,7 @@ Restart the app. **Settings › Extensions › Plugins** lists the plugin and wh
 
 1. Build the bundle:
 
-   ```powershell
+   ```sh
    npm ci
    npm run build
    ```
@@ -126,7 +130,7 @@ Restart the app. **Settings › Extensions › Plugins** lists the plugin and wh
    This writes `dist/gui-experimental.cjs`, one CommonJS file.
 
 2. Copy the bundle to a local plugin folder, for example
-   `%USERPROFILE%\.config\opencode\plugins\local\gui-experimental.cjs`.
+   `~/.config/opencode/plugins/local/gui-experimental.cjs`.
 
 3. Point the app's config at that folder:
 
@@ -149,11 +153,15 @@ config root.
 ## How it lays out your files
 
 ```text
-%LOCALAPPDATA%\Scratch Chat\     <- workspace root (changeable in Settings)
-  .git\                          <- created once, no commits, no remote
-  2026-12-08-chat\               <- one conversation
-  2026-12-08-chat-2\
+<root>/                          <- workspace root (changeable in Settings)
+  .git/                          <- created once, no commits, no remote
+  2026-12-08-chat/               <- one conversation
+  2026-12-08-chat-2/
 ```
+
+`<root>` is the OS data folder: `%LOCALAPPDATA%\Scratch Chat` on Windows,
+`~/Library/Application Support/Scratch Chat` on macOS and `$XDG_DATA_HOME/Scratch Chat` on Linux
+(`~/.local/share/Scratch Chat` when `XDG_DATA_HOME` is unset).
 
 - The folder name is `<YYYY-MM-DD>-<slug>`: the local date and a slug of the prompt (`chat` when
   none is given), with `-2`, `-3`… when the name is taken.
@@ -174,7 +182,7 @@ updating. The full list is in [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md).
 
 ## Development
 
-```powershell
+```sh
 npm ci                  # pinned toolchain
 npm run build           # vite build -> dist/gui-experimental.cjs
 npx vite build --watch  # rebuild loop for a local install
@@ -183,8 +191,9 @@ npm test                # node --test "test/**/*.test.ts"
 npm run check           # typecheck + test
 ```
 
-CI runs `npm ci`, `npm run check` and `npm run build` on `windows-latest`
-([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+CI runs `npm ci`, `npm run check` and `npm run build` on `windows-latest`, `ubuntu-latest` and
+`macos-latest` with Node 24 ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)). Manual runs in
+the app are verified on Windows only; macOS and Linux are pending manual validation.
 
 ### Repository layout
 

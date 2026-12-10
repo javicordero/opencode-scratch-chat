@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createProjects } from "../src/flows/projects.ts"
 import { fail, ok, type Result } from "../src/shared/result.ts"
-import { joinPath, parentPath } from "../src/shared/paths.ts"
+import { createPathRules, joinPath, parentPath } from "../src/shared/paths.ts"
 import type {
   ClientPorts,
   DraftPort,
@@ -14,7 +14,11 @@ import type {
 
 // In-memory doubles for fs, settings, draft, sessions and the session client.
 
-const BASE = "C:\\Users\\someone\\AppData\\Local"
+// Fixtures use the host's own path model: the flows validate every location with
+// validateDirectory, which only accepts absolute paths of the machine running the tests.
+const PLATFORM: "win32" | "darwin" | "linux" =
+  process.platform === "win32" ? "win32" : process.platform === "darwin" ? "darwin" : "linux"
+const BASE = PLATFORM === "win32" ? "C:\\Users\\someone\\AppData\\Local" : "/home/me/.local/share"
 const DEFAULT_PARENT = joinPath(BASE, "Scratch-Chat-Projects")
 
 interface FsState {
@@ -195,6 +199,16 @@ test("defaultLocation: never the root or a folder inside it", async () => {
   assert.strictEqual(await inside.projects.defaultLocation(), parentPath(root))
 })
 
+test("defaultLocation: case folding follows the host (win32/darwin fold, linux does not)", async () => {
+  const folds: boolean = createPathRules(PLATFORM).sameSegment("A", "a")
+  const root = joinPath(BASE, "Downloads")
+  const saved = joinPath(joinPath(BASE, "downloads"), "Projects")
+  const { projects } = make({ root, location: saved, fsState: { existing: new Set([root]) } })
+
+  // On a folding host the saved choice reads as inside the root, so the root's parent wins.
+  assert.strictEqual(await projects.defaultLocation(), folds ? parentPath(root) : saved)
+})
+
 test("defaultLocation: a missing, unreadable, file or invalid root falls back", async () => {
   const root = joinPath(BASE, "Downloads")
   const saved = joinPath(BASE, "Elsewhere Projects")
@@ -365,7 +379,7 @@ test("create: without a primary server nothing is created", async () => {
 })
 
 // The exact dialog case: name "asfa", location the user's Desktop.
-const DESKTOP = "C:\\Users\\someone\\Desktop"
+const DESKTOP = joinPath(PLATFORM === "win32" ? "C:\\Users\\someone" : "/home/me", "Desktop")
 
 test("checkTarget/create: asfa under the Desktop makes Desktop\\asfa", async () => {
   const directory = joinPath(DESKTOP, "asfa")

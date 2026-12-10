@@ -16,7 +16,13 @@ import type {
 
 // In-memory doubles for the four ports: no framework, no disk.
 
-const BASE = "C:\\Users\\someone\\AppData\\Local"
+// Fixtures use the host's own path model: adopt validates its location with
+// validateDirectory, which only accepts absolute paths of the machine running the tests.
+const PLATFORM: "win32" | "darwin" | "linux" =
+  process.platform === "win32" ? "win32" : process.platform === "darwin" ? "darwin" : "linux"
+const BASE = PLATFORM === "win32" ? "C:\\Users\\someone\\AppData\\Local" : "/home/me/.local/share"
+const OTHER = PLATFORM === "win32" ? "C:\\Other" : "/Other"
+const OUTSIDE = joinPath(OTHER, "chat")
 const STAMP = Date.UTC(2026, 11, 8, 10, 0, 0)
 
 interface FsState {
@@ -378,7 +384,7 @@ test("open: only folders inside the root (and the root itself) get a draft", asy
 
   workspaces.open(inside, "hola")
   workspaces.open(root, "")
-  workspaces.open("C:\\Other\\chat", "x")
+  workspaces.open(OUTSIDE, "x")
   workspaces.open("", "x")
 
   assert.deepStrictEqual(draft.opened, [
@@ -402,7 +408,7 @@ test("list: filters outside rows, marks the root and sorts by folder then title"
   const atRoot = session({ id: "root", directory: root, title: "Root" })
   const a = session({ id: "a", directory: joinPath(root, "a"), title: "Bee" })
   const b = session({ id: "b", directory: joinPath(root, "b"), title: "Ay" })
-  const out = session({ id: "out", directory: "C:\\Other\\chat", title: "Out" })
+  const out = session({ id: "out", directory: OUTSIDE, title: "Out" })
   const { workspaces } = make({
     root,
     fsState: { existing: new Set([root, joinPath(root, ".git")]) },
@@ -438,6 +444,16 @@ test("list: sessions.list throwing yields an empty list", () => {
   const guarded = createWorkspaces(ports)
   assert.deepStrictEqual(guarded.list(), [])
   assert.deepStrictEqual(workspaces.list(), [])
+})
+
+test("open/list: the POSIX root \"/\" contains a chat under /home/me (win32 has no such rule)", () => {
+  const posixRootContains: boolean = PLATFORM !== "win32"
+  const chat = joinPath(joinPath("/home", "me"), "2026-12-08-chat")
+  const { workspaces, draft } = make({ root: "/", rows: [session({ directory: chat })] })
+
+  workspaces.open(chat, "hola")
+  assert.strictEqual(draft.opened.length, posixRootContains ? 1 : 0)
+  assert.strictEqual(workspaces.list().length, posixRootContains ? 1 : 0)
 })
 
 
@@ -712,7 +728,7 @@ test("adopt: an invalid name with a location is rejected before the disk", async
 test("adopt: a session outside the root (or in a subfolder) is adopted.nothing", async () => {
   const outside = make({
     root: ROOT,
-    rows: [session({ directory: "C:\\Other\\chat" })],
+    rows: [session({ directory: OUTSIDE })],
     fsState: rootState(),
   })
   expectCode(await outside.workspaces.adopt({ name: "x", location: PROJECTS }), "adopted.nothing")

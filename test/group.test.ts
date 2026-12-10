@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { GROUP_NAME, createGroup } from "../src/flows/group.ts"
 import type { Bookkeeping } from "../src/host/state.ts"
+import { createPathRules, type PathPlatform, type PathRules } from "../src/shared/paths.ts"
 import { fail, ok, type Result } from "../src/shared/result.ts"
 import type {
   ClientPorts,
@@ -12,6 +13,16 @@ import type {
 } from "../src/shared/types.ts"
 
 // In-memory doubles: settings, sessions, the session client and the bookkeeping store.
+
+// The group flow compares canonical paths with the host's rules and CI runs on Windows, macOS
+// and Linux, so case-folding expectations follow the host instead of assuming Windows.
+function hostPlatform(): PathPlatform {
+  if (process.platform === "win32") return "win32"
+  if (process.platform === "darwin") return "darwin"
+  return "linux"
+}
+
+const RULES: PathRules = createPathRules(hostPlatform())
 
 const ROOT = "C:\\Users\\someone\\AppData\\Local\\Scratch-Chats"
 const OTHER = "C:\\Users\\someone\\work\\demo"
@@ -193,14 +204,32 @@ test("ensureNamed: no primary server is server.unavailable", async () => {
   expectFail(result, "server.unavailable")
 })
 
-test("ensureNamed: the canonical comparison ignores case on Windows", async () => {
+test("ensureNamed: the canonical comparison follows the host's case rules", async () => {
   const upper = ROOT.toUpperCase()
   const { group, clients } = make({ projects: [project({ canonical: upper, name: "AppData" })] })
   const result = await group.ensureNamed()
+  if (!RULES.samePath(ROOT, upper)) {
+    // Case-sensitive host (Linux): the row belongs to another project, so the root has none yet.
+    expectFail(result, "root.unavailable", "no project for root yet")
+    assert.deepStrictEqual(clients.patches, [])
+    return
+  }
   assert.ok(result.ok, "expected ok, got " + JSON.stringify(result))
   if (!result.ok) return
   assert.strictEqual(result.value.projectId, "prj-1")
   assert.strictEqual(result.value.canonical, upper, "the server's own canonical text is reported")
+  assert.deepStrictEqual(clients.patches, [{ id: "prj-1", name: GROUP_NAME }])
+})
+
+test("ensureNamed: a POSIX root matches a canonical with a trailing separator", async () => {
+  const root = "/tmp/scratch-chats"
+  const canonical = root + "/"
+  const { group, clients } = make({ root, projects: [project({ canonical, name: "AppData" })] })
+  const result = await group.ensureNamed()
+  assert.ok(result.ok, "expected ok, got " + JSON.stringify(result))
+  if (!result.ok) return
+  assert.strictEqual(result.value.projectId, "prj-1")
+  assert.strictEqual(result.value.canonical, canonical)
   assert.deepStrictEqual(clients.patches, [{ id: "prj-1", name: GROUP_NAME }])
 })
 

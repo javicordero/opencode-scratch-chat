@@ -12,6 +12,7 @@ import {
 import type { Result } from "../src/shared/result.ts"
 
 const WIN: boolean = process.platform === "win32"
+const FOLD: boolean = WIN || process.platform === "darwin"
 const SEP: string = WIN ? "\\" : "/"
 
 function expectCode(result: Result<unknown>, expected: string): void {
@@ -43,9 +44,10 @@ test("edge: trailing spaces stay inside the segment", () => {
   assert.strictEqual(isInsideRoot("C:\\Root ", "C:\\Root \\a"), true)
   assert.strictEqual(isInsideRoot("C:\\Root ", "C:\\Root\\a"), false)
   // validateDirectory does not trim: a trailing space is accepted verbatim.
-  const dir = validateDirectory("C:\\Users\\me ")
+  const dirText = WIN ? "C:\\Users\\me " : "/Users/me "
+  const dir = validateDirectory(dirText)
   expectOk(dir)
-  assert.strictEqual(dir.ok === true ? dir.value : undefined, "C:\\Users\\me ")
+  assert.strictEqual(dir.ok === true ? dir.value : undefined, dirText)
 })
 
 // --- drive letter without separator ---------------------------------------
@@ -55,10 +57,10 @@ test("edge: a bare drive letter is treated like the drive root", () => {
   assert.strictEqual(samePath("C:", "C:/"), true)
   // Documented behaviour: "C:" is drive-relative on Windows, yet it contains C:\a here.
   assert.strictEqual(isInsideRoot("C:", "C:/a"), true)
-  assert.strictEqual(joinPath("C:", "leaf"), "C:" + SEP + "leaf")
+  assert.strictEqual(joinPath("C:", "leaf"), "C:\\leaf")
   assert.strictEqual(samePath("C:relative", "C:\\relative"), false)
   assert.strictEqual(isInsideRoot("C:", "C:relative"), false)
-  assert.strictEqual(joinPath("C:relative", "leaf"), "C:relative" + SEP + "leaf")
+  assert.strictEqual(joinPath("C:relative", "leaf"), "C:relative\\leaf")
 })
 
 // --- mixed separators ------------------------------------------------------
@@ -68,8 +70,8 @@ test("edge: mixed separators inside one path", () => {
   assert.strictEqual(isInsideRoot("C:\\Root/a\\b/", "C:\\Root\\a\\b\\c"), true)
   assert.strictEqual(isInsideRoot("C:\\Root/a", "C:\\Root\\a"), false)
   // joinPath normalises only the seams, never the interior of dir.
-  assert.strictEqual(joinPath("C:/Root\\sub", "leaf"), "C:/Root\\sub" + SEP + "leaf")
-  assert.strictEqual(joinPath("C:\\Root", "\\leaf"), "C:\\Root" + SEP + "leaf")
+  assert.strictEqual(joinPath("C:/Root\\sub", "leaf"), "C:/Root\\sub\\leaf")
+  assert.strictEqual(joinPath("C:\\Root", "\\leaf"), "C:\\Root\\leaf")
 })
 
 // --- .. that cannot escape -------------------------------------------------
@@ -77,9 +79,9 @@ test("edge: mixed separators inside one path", () => {
 test("edge: .. is clamped at the root and never escapes", () => {
   assert.strictEqual(isInsideRoot("C:\\Root", "C:\\Root\\a\\b\\..\\..\\c"), true)
   assert.strictEqual(isInsideRoot("C:\\Root", "C:\\Root\\a\\..\\.."), false)
-  assert.strictEqual(isInsideRoot("C:\\Root", "C:\\Root\\..\\..\\..\\Root\\x"), true)
+  assert.strictEqual(isInsideRoot("C:\\Root", "C:\\Root\\..\\..\\..\\Root\\x"), WIN)
   assert.strictEqual(samePath("C:\\Root\\a\\..\\b", "C:\\Root\\b"), true)
-  assert.strictEqual(samePath("C:\\..\\..\\Root", "C:\\Root"), true)
+  assert.strictEqual(samePath("C:\\..\\..\\Root", "C:\\Root"), WIN)
 })
 
 // --- UNC share -------------------------------------------------------------
@@ -89,9 +91,9 @@ test("edge: UNC share with and without subfolder", () => {
   assert.strictEqual(isInsideRoot("\\\\server\\share\\sub", "\\\\server\\share"), false)
   assert.strictEqual(isInsideRoot("//server/share", "\\\\server\\share\\a"), true)
   assert.strictEqual(samePath("\\\\server\\share\\sub", "//server/share/sub"), true)
-  assert.strictEqual(isInsideRoot("\\\\server\\share", "\\\\server\\share\\..\\x"), true)
+  assert.strictEqual(isInsideRoot("\\\\server\\share", "\\\\server\\share\\..\\x"), WIN)
   expectOk(validateDirectory("\\\\server\\share"))
-  expectOk(validateDirectory("\\/server/share/inner"))
+  expectOk(validateDirectory(WIN ? "\\/server/share/inner" : "/server/share/inner"))
 })
 
 // --- reserved names --------------------------------------------------------
@@ -169,8 +171,8 @@ test("edge: joinPath with empty pieces and drive roots", () => {
   assert.strictEqual(joinPath(null, undefined), "")
   assert.strictEqual(joinPath("C:\\Root\\", ""), "C:\\Root")
   assert.strictEqual(joinPath("\\\\server\\share\\", ""), "\\\\server\\share")
-  assert.strictEqual(joinPath("C:\\", "a"), "C:" + SEP + "a")
-  assert.strictEqual(joinPath("C:\\", "\\a"), "C:" + SEP + "a")
+  assert.strictEqual(joinPath("C:\\", "a"), "C:\\a")
+  assert.strictEqual(joinPath("C:\\", "\\a"), "C:\\a")
   // Documented quirk: emptying a drive root collapses "C:\" to "C:".
   assert.strictEqual(joinPath("C:\\", ""), "C:")
 })
@@ -191,7 +193,13 @@ const CORPUS: string[] = [
   "C:",
 ]
 
-const DIRS: string[] = ["C:\\", "C:\\Root", "C:\\Root\\", "C:", "", "\\", "\\\\server\\share", "\\\\server\\share\\"]
+function joinSeparator(base: string): string {
+  if (/^[a-z]:/i.test(base) || base.startsWith("\\\\")) return "\\"
+  if (base.startsWith("/")) return "/"
+  return SEP
+}
+
+const DIRS: string[] = ["C:\\", "C:\\Root", "C:\\Root\\", "C:", "", "\\", "/", "\\\\server\\share", "\\\\server\\share\\"]
 const LEAVES: string[] = ["a", "b", "chat 1", "..", ".", "a.b"]
 
 test("property: isInsideRoot implies not samePath", () => {
@@ -234,7 +242,11 @@ test("property: joinPath only ends with a separator when it is a bare root", () 
         assert.match(joined, /^([a-zA-Z]:)?[\\/]$/, "unexpected trailing separator: " + JSON.stringify(joined))
       }
       // Idempotence: joining again does not duplicate the separator.
-      assert.strictEqual(joinPath(joined, leaf), joined + SEP + leaf, "unstable join: " + JSON.stringify(joined))
+      assert.strictEqual(
+        joinPath(joined, leaf),
+        joined + joinSeparator(joined) + leaf,
+        "unstable join: " + JSON.stringify(joined),
+      )
     }
   }
 })

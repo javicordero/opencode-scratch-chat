@@ -81,6 +81,9 @@ test("ScratchFs: methods are exactly the eight fs methods", () => {
 test("ScratchFs: exists rejects {} and accepts { path }", () => {
   const decodeInput = Schema.decodeUnknownSync(codec("exists", "input"))
   assert.deepStrictEqual(decodeInput({ path: "C:\\x" }), { path: "C:\\x" })
+  // The path crosses the IPC boundary as an opaque string: a POSIX path is not normalized,
+  // split or rewritten either.
+  assert.deepStrictEqual(decodeInput({ path: "/x" }), { path: "/x" })
   assert.throws(() => decodeInput({}), Error, "{} has no path")
   assert.throws(() => decodeInput({ path: 42 }), Error, "path must be a string")
   assert.throws(() => decodeInput(undefined), Error, "undefined is not a Struct")

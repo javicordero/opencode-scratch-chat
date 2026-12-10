@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createConvert, errorField } from "../src/flows/convert.ts"
 import { canConvert } from "../src/shared/actions.ts"
-import { joinPath } from "../src/shared/paths.ts"
+import { joinPath, parentPath } from "../src/shared/paths.ts"
 import { fail, ok, type Result } from "../src/shared/result.ts"
 import type {
   ClientPorts,
@@ -14,10 +14,15 @@ import type {
 
 // In-memory doubles for fs, settings, sessions and the session client.
 
-const ROOT = "C:\\Scratch Root"
-const FROM = joinPath(ROOT, "2026-12-08-chat")
-const OUT = "C:\\Out"
-const TO = joinPath(OUT, "2026-12-08-chat")
+// The flow validates the destination with the host rules, so the fixtures follow the host:
+// drive paths on Windows, POSIX paths on macOS/Linux. joinPath adds each host's separator.
+const POSIX: boolean = process.platform !== "win32"
+const ROOT: string = POSIX ? "/home/me/Scratch Root" : "C:\\Scratch Root"
+const FROM: string = joinPath(ROOT, "2026-12-08-chat")
+const OUT: string = POSIX ? "/home/me/Out" : "C:\\Out"
+const TO: string = joinPath(OUT, "2026-12-08-chat")
+const OUTSIDE: string = POSIX ? "/home/me/Other/chat" : "C:\\Other\\chat"
+const MISSING: string = POSIX ? "/home/me/Missing" : "C:\\Missing"
 
 interface FsState {
   existing: Set<string>
@@ -172,8 +177,25 @@ test("plan: only a folder strictly inside the root converts", async () => {
   const atRoot = makeConvert({ session: { ...SESSION, directory: ROOT } })
   expectCode(await atRoot.convert.plan(SESSION.id, { name: "x", location: OUT }), "convert.sameFolder")
 
-  const outside = makeConvert({ session: { ...SESSION, directory: "C:\\Other\\chat" } })
+  const outside = makeConvert({ session: { ...SESSION, directory: OUTSIDE } })
   expectCode(await outside.convert.plan(SESSION.id, { name: "x", location: OUT }), "convert.sameFolder")
+})
+
+test("plan: a POSIX root is read on every host", async () => {
+  // isInsideRoot normalises both separators, so a conversation under a POSIX root is inside it
+  // even on Windows; only the destination has to follow the host rules.
+  const root = "/home/me/repo"
+  const from = joinPath(root, "chat")
+  const { convert } = makeConvert({
+    root,
+    session: { ...SESSION, directory: from },
+    fsState: { existing: new Set([root, from, OUT]) },
+  })
+  const planned = await convert.plan(SESSION.id, { name: "2026-12-08-chat", location: OUT })
+  assert.ok(planned.ok, "plan failed: " + JSON.stringify(planned))
+  if (!planned.ok) return
+  assert.strictEqual(planned.value.from, from)
+  assert.strictEqual(planned.value.to, TO)
 })
 
 test("plan: invalid name and location keep their codes", async () => {
@@ -185,7 +207,7 @@ test("plan: invalid name and location keep their codes", async () => {
 test("plan: a missing location is path.missing, as in the move variant", async () => {
   const { convert } = makeConvert()
   expectCode(
-    await convert.plan(SESSION.id, { name: "demo", location: "C:\\Missing" }),
+    await convert.plan(SESSION.id, { name: "demo", location: MISSING }),
     "path.missing",
   )
 })
@@ -204,25 +226,26 @@ test("plan: the copy cannot land on, in or under the source", async () => {
   )
 
   // A destination above the source would copy the chat into its own ancestor.
-  const ancestorRoot = "C:\\Users\\someone\\Scratch Chat"
+  const base = POSIX ? "/home/me" : "C:\\Users"
+  const ancestorRoot = joinPath(joinPath(base, "someone"), "Scratch Chat")
   const ancestorFrom = joinPath(ancestorRoot, "chat")
   const ancestor = makeConvert({
     session: { ...SESSION, directory: ancestorFrom },
     root: ancestorRoot,
-    fsState: { existing: new Set([ancestorRoot, ancestorFrom, "C:\\Users", "C:\\Users\\someone"]) },
+    fsState: { existing: new Set([ancestorRoot, ancestorFrom, base]) },
   })
   expectCode(
-    await ancestor.convert.plan(SESSION.id, { name: "someone", location: "C:\\Users" }),
+    await ancestor.convert.plan(SESSION.id, { name: "someone", location: base }),
     "convert.sameFolder",
   )
 })
 
 test("plan: a destination at or inside the scratch root is convert.sameFolder", async () => {
   // The root is already one project (its own .git): a folder there never becomes a new project.
-  const drive = "C:\\"
-  const atRoot = makeConvert({ fsState: { existing: new Set([ROOT, FROM, OUT, drive]) } })
+  const parent = parentPath(ROOT)
+  const atRoot = makeConvert({ fsState: { existing: new Set([ROOT, FROM, OUT, parent]) } })
   expectCode(
-    await atRoot.convert.plan(SESSION.id, { name: "Scratch Root", location: drive }),
+    await atRoot.convert.plan(SESSION.id, { name: "Scratch Root", location: parent }),
     "convert.sameFolder",
   )
 
@@ -356,7 +379,7 @@ test("run: a failed git init rolls the copy back and never moves", async () => {
 
 test("run: a destination already inside a Git work tree is not given a nested repository", async () => {
   const { convert, fsState } = makeConvert({
-    fsState: { existing: new Set([ROOT, FROM, OUT, "C:\\Out\\.git"]) },
+    fsState: { existing: new Set([ROOT, FROM, OUT, joinPath(OUT, ".git")]) },
   })
   const planned = await convert.plan(SESSION.id, { name: "2026-12-08-chat", location: OUT })
   assert.ok(planned.ok, "plan failed: " + JSON.stringify(planned))

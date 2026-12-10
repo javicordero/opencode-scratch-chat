@@ -20,10 +20,17 @@ import type {
 // folder is copied (convert). Both variants share the destination policy, so the same doubles
 // serve the dispatch tests and the existing-folder tests.
 
-const ROOT = "C:\\Scratch Root"
+// Fixtures use the host's own path model: validateDirectory only accepts absolute paths of
+// the machine running the tests, so a Windows drive would be rejected on darwin/linux.
+const PLATFORM: "win32" | "darwin" | "linux" =
+  process.platform === "win32" ? "win32" : process.platform === "darwin" ? "darwin" : "linux"
+const BASE = PLATFORM === "win32" ? "C:\\Users\\someone\\AppData\\Local" : "/home/me"
+const ROOT = joinPath(BASE, "Scratch Root")
 const FROM = joinPath(ROOT, "2026-12-08-chat")
-const PROJECTS = "C:\\Projects"
+const PROJECTS = joinPath(BASE, "Projects")
 const TO = joinPath(PROJECTS, "mi-chat")
+const OUTSIDE = joinPath(BASE, "Other")
+const MISSING = joinPath(BASE, "Missing")
 
 interface FsState {
   existing: Set<string>
@@ -47,7 +54,7 @@ function makeFs(init: Partial<FsState> = {}): { fs: ScratchFsPort; state: FsStat
     ...init,
   }
   const fs: ScratchFsPort = {
-    localAppData: async (): Promise<string> => "C:\\Users\\someone\\AppData\\Local",
+    localAppData: async (): Promise<string> => BASE,
     exists: async (path: string): Promise<boolean> => state.existing.has(path),
     isDirectory: async (path: string): Promise<boolean> => state.dirs.has(path),
     isEmpty: async (path: string): Promise<boolean> =>
@@ -157,7 +164,7 @@ test("a chat folder is copied: copy + repository, then the session follows", asy
 
 test("a conversation outside the root is neither copied nor moved", async () => {
   const { conversion, fsState } = make({
-    session: { id: "s1", directory: "C:\\Other\\chat", title: "Other", server: "srv", busy: false },
+    session: { id: "s1", directory: OUTSIDE, title: "Other", server: "srv", busy: false },
   })
 
   const converted = await conversion.run("s1", { name: "mi-chat", location: PROJECTS })
@@ -213,13 +220,12 @@ test("the destination must leave the scratch root for both variants", async () =
 })
 
 test("both variants answer the same code for the same input", async () => {
-  const missing = "C:\\Missing"
   for (const directory of [FROM, ROOT]) {
     const { conversion } = make({
       session: { id: "s1", directory, title: "Chat", server: "srv", busy: false },
     })
 
-    const noLocation = await conversion.run("s1", { name: "demo", location: missing })
+    const noLocation = await conversion.run("s1", { name: "demo", location: MISSING })
     assert.strictEqual(noLocation.ok === false && noLocation.code, "path.missing", directory)
 
     // The name is validated first in both variants.

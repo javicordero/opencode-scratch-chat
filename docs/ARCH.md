@@ -14,8 +14,10 @@ equivalences, gaps and phase criteria; this document records the resulting desig
 
 A GUI plugin that turns "start a scratch conversation" into one click:
 
-1. One workspace root, `%LOCALAPPDATA%\Scratch Chat` by default, with **one** `.git`, so every
-   conversation folder underneath resolves to the same server project.
+1. One workspace root, `%LOCALAPPDATA%\Scratch Chat` on Windows,
+   `~/Library/Application Support/Scratch Chat` on macOS or `$XDG_DATA_HOME/Scratch Chat`
+   (`~/.local/share/Scratch Chat` when the variable is unset) on Linux by default, with **one**
+   `.git`, so every conversation folder underneath resolves to the same server project.
 2. Each conversation gets its own subfolder of that root, so the agent's working directory is
    private to that conversation.
 3. Two more flows: *Convert to Project* (one entry for both origins: a scratch chat is copied
@@ -39,8 +41,8 @@ export default Plugin.define({
   stores: { prefs: Store.global(SettingsSchema, initial) },
   i18n: { en, es },
   icons: { scratch: SCRATCH_SVG },
-  os: ["windows"],
-  setup(ctx) { /* windows: settings, bridge, flows, commands, slots, dialogs, settings page */ },
+  os: ["windows", "macos", "linux"],
+  setup(ctx) { /* settings, bridge, flows, commands, slots, dialogs, settings page */ },
   main,            // registers the ScratchFs Ipc
 })
 ```
@@ -127,8 +129,9 @@ off or failed, or when a method throws. **[verified]** (`context.ts`, `main`).
 
 Realisation choices in `src/main/` **[in repo]**, tested in `test/main-fs.test.ts`:
 
-- `localAppData()` reads `LOCALAPPDATA`, falls back to `<home>\AppData\Local` on Windows, and throws
-  elsewhere rather than guessing a directory.
+- `localAppData()` is the platform data base of the default root: `LOCALAPPDATA` on Windows (with
+  `<home>\AppData\Local` as the fallback), `~/Library/Application Support` on macOS, and
+  `$XDG_DATA_HOME` or `~/.local/share` on Linux. Settings can override the root.
 - `mkdirs` is `fs.mkdir(recursive: true)` plus a check that the result is a directory.
 - `copyTree` is `fs.cp` with `recursive: true, force: false`: a missing destination is created, an
   existing one is reused only when it is an empty directory, and nothing already there is
@@ -174,9 +177,9 @@ export const stores = { prefs: Store.global(SettingsSchema, initial) }
 | Surface | What it is |
 | --- | --- |
 | Command `new` (`mod+shift+n`) | New scratch chat in a folder of its own. |
-| Command `project` (`mod+alt+n`) | Opens the *Start New Project* dialog. |
-| Command `convert` (`mod+shift+c`) | Opens *Convert to Project* for the routed session, at the root or inside it; blocked with a reason when it does not apply. |
-| Command `settings` (`mod+alt+comma`) | `ctx.layout.settings("settings")`. |
+| Command `project` (`mod+shift+m`) | Opens the *Start New Project* dialog. |
+| Command `convert` (`mod+shift+e`) | Opens *Convert to Project* for the routed session, at the root or inside it; blocked with a reason when it does not apply. |
+| Command `settings` (no default bind) | `ctx.layout.settings("settings")`. |
 | Composer pill | *Convert* for the routed session while it is at the root or inside it and idle. |
 | Slot `session.location.menu` | *Copy path* for the conversation's directory. |
 | Slot `window.bottom` | A strip shown only when the root check fails, with the reason (code and path) and a button to the settings page. |
@@ -184,14 +187,19 @@ export const stores = { prefs: Store.global(SettingsSchema, initial) }
 | Dialogs | The host's own dialog and fields, driven by `ui/dialog-model.ts` (pure form state and validation). |
 | `icons.scratch` | One declarative SVG, registered before setup. |
 
-Keybinds are the host's `Command.bind` strings, parsed by the app's `parseStroke`; the defaults avoid
-the host's own chords and the user can change them in **Settings > Shortcuts**. The catalogs are
-inline (`en`, `es`), because the SDK has no locale files.
+Keybinds are the host's `Command.bind` strings, parsed by the app's `parseStroke`; `Mod` is Ctrl on
+Windows and Linux and Cmd on macOS. The defaults avoid the host's own chords, AltGr on
+Windows/Linux and dead keys on macOS, and the user can change them in **Settings > Shortcuts**.
+The catalogs are inline (`en`, `es`), because the SDK has no locale files.
 
 ## 7. Data layout and naming
 
+The default root is `%LOCALAPPDATA%\Scratch Chat` on Windows,
+`~/Library/Application Support/Scratch Chat` on macOS and `$XDG_DATA_HOME/Scratch Chat`
+(`~/.local/share/Scratch Chat` when unset) on Linux; Settings can point it anywhere.
+
 ```text
-%LOCALAPPDATA%\Scratch Chat\     <- settings.root, created on first use
+<root>\                          <- settings.root, created on first use
   .git\                          <- one repository for the whole root, no commits, no remote
   2026-12-08-my-chat\            <- one conversation
 ```
@@ -208,15 +216,18 @@ inline (`en`, `es`), because the SDK has no locale files.
 
 Choices the port made on its own, each reversible and each with its reason:
 
-1. **Root `%LOCALAPPDATA%\Scratch Chat`** (with the space), not `Scratch-Chat`: it keeps Rune's
-   folder, so the layout and the documentation stay the same. The project default stays
-   `Scratch-Chat-Projects` because a proposed folder is easier to type without spaces.
+1. **Root `Scratch Chat` under the platform's data directory** (with the space), not
+   `Scratch-Chat`: it keeps Rune's folder name, so the layout and the documentation stay the same;
+   only the base differs (`%LOCALAPPDATA%` on Windows, `~/Library/Application Support` on macOS,
+   `$XDG_DATA_HOME` or `~/.local/share` on Linux). Settings can override it. The project default
+   stays `Scratch-Chat-Projects` because a proposed folder is easier to type without spaces.
 2. **`git init` in `main` for the root**, not `vcs.init`: the endpoint initialises the *project*
    directory and answers 409 both for "already a repository" and for "inside another one", so it
    cannot guarantee one `.git` at the root.
-3. **`os: ["windows"]`**: the plugin's work runs in the desktop main process and its path rules are
-   Windows-only; the SDK supports the field and the host treats a listed OS as desktop-only, so the
-   plugin simply does not load elsewhere.
+3. **`os: ["windows", "macos", "linux"]`**: the SDK knows exactly those three ("macos", not
+   "darwin"; "linux" covers any other desktop), the filesystem half uses portable `node:fs` and a
+   plain `git` spawn, and the host treats a listed OS as desktop-only. The Windows path checks
+   stay, and POSIX absolute paths are accepted elsewhere.
 4. **No store migration**: Rune's keys are under another id and no V2 build of Rune exists.
 5. **`ToastPort` as a subset**: `info` maps to the host's `default` variant; the port does not expose
    the `loading` variant or the handle (`dismiss`/update). The flows are short and report one

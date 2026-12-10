@@ -74,9 +74,15 @@ test("ipc ids are namespaced by the runtime plugin id, not the package name", ()
 
 test("gui.tsx declares os, stores, i18n, icons, setup and main", () => {
   const source = read("src/gui.tsx")
-  for (const needle of ['os: ["windows"]', "stores", "i18n", "icons", "setup", "main"]) {
+  for (const needle of ["stores", "i18n", "icons", "setup", "main"]) {
     assert.ok(source.includes(needle), "gui.tsx does not mention " + needle)
   }
+  // The plugin is portable: the window half must declare every desktop OS the SDK knows, or the
+  // host refuses to load it on the others. "linux" covers any other desktop.
+  const os = source.match(/\bos:\s*\[([^\]]*)\]/)
+  assert.ok(os, "gui.tsx does not declare os")
+  const declared = [...os[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]).sort()
+  assert.deepStrictEqual(declared, ["linux", "macos", "windows"], "gui.tsx does not declare all desktop OS")
   assert.match(source, /\bsetup\s*\(\s*ctx\s*\)/, "gui.tsx has no setup(ctx) entry")
   assert.match(source, /\bmain\s*,/, "gui.tsx does not pass main to the plugin definition")
   assert.match(source, /\bstores\s*,/, "gui.tsx does not pass stores to the plugin definition")

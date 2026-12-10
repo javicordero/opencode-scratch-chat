@@ -14,6 +14,7 @@ import {
 import type { Result } from "../src/shared/result.ts"
 
 const WIN: boolean = process.platform === "win32"
+const FOLD: boolean = WIN || process.platform === "darwin"
 
 function expectCode(result: Result<unknown>, expected: string): void {
   assert.ok(result, "no Result returned")
@@ -151,10 +152,9 @@ test("isInsideRoot: accepts either separator", () => {
   assert.strictEqual(isInsideRoot("C:\\Root\\", "C:\\Root\\a\\"), true)
 })
 
-test("isInsideRoot: case-insensitive on win32", () => {
-  if (!WIN) return
-  assert.strictEqual(isInsideRoot("C:\\Root", "c:\\root\\sub"), true)
-  assert.strictEqual(isInsideRoot("c:\\ROOT", "C:\\Root\\Sub"), true)
+test("isInsideRoot: case-insensitive on win32 and darwin", () => {
+  assert.strictEqual(isInsideRoot("C:\\Root", "c:\\root\\sub"), FOLD)
+  assert.strictEqual(isInsideRoot("c:\\ROOT", "C:\\Root\\Sub"), FOLD)
   assert.strictEqual(isInsideRoot("C:\\Root", "c:\\root2\\sub"), false)
 })
 
@@ -166,10 +166,10 @@ test("isInsideRoot: drive root and UNC share", () => {
 })
 
 test("isInsideRoot: UNC share cannot be escaped with ..", () => {
-  // ".." clamps at the UNC server/share pair, as it does at a drive root: it drops instead of climbing.
-  assert.strictEqual(isInsideRoot("\\\\server\\share", "\\\\server\\share\\..\\other"), true)
+  // On Windows ".." clamps at the UNC server/share pair like at a drive root; POSIX has no UNC root.
+  assert.strictEqual(isInsideRoot("\\\\server\\share", "\\\\server\\share\\..\\other"), WIN)
   assert.strictEqual(isInsideRoot("\\\\server\\share\\dir", "\\\\server\\share\\dir\\sub"), true)
-  assert.strictEqual(isInsideRoot("\\\\server\\share", "\\\\SERVER\\SHARE\\dir"), WIN)
+  assert.strictEqual(isInsideRoot("\\\\server\\share", "\\\\SERVER\\SHARE\\dir"), FOLD)
   assert.strictEqual(isInsideRoot("\\\\server\\share", "C:\\share\\dir"), false)
 })
 
@@ -186,7 +186,7 @@ test("isInsideRoot: other drives and bad input are outside", () => {
 test("samePath: separator, case and trailing slash insensitive", () => {
   assert.strictEqual(samePath("C:\\Root\\", "C:\\Root"), true)
   assert.strictEqual(samePath("C:\\Root\\a", "C:/Root/a"), true)
-  if (WIN) assert.strictEqual(samePath("C:\\Root\\A", "c:\\root\\a"), true)
+  assert.strictEqual(samePath("C:\\Root\\A", "c:\\root\\a"), FOLD)
 })
 
 test("samePath: different paths and empty input", () => {
@@ -220,17 +220,31 @@ test("parentPath: a root has no parent", () => {
   assert.strictEqual(parentPath(null), "")
 })
 
+test("parentPath: keeps the POSIX root on POSIX", () => {
+  if (WIN) {
+    assert.strictEqual(parentPath("/home/user/chat"), "home/user")
+    assert.strictEqual(parentPath("/home"), "")
+  } else {
+    assert.strictEqual(parentPath("/home/user/chat"), "/home/user")
+    assert.strictEqual(parentPath("/home"), "/")
+  }
+  assert.strictEqual(parentPath("/"), "")
+  assert.strictEqual(parentPath("/home/user/chat/"), WIN ? "home/user" : "/home/user")
+})
+
 // --- joinPath --------------------------------------------------------------
 
-test("joinPath: joins with the platform separator", () => {
-  assert.strictEqual(joinPath("C:\\Root", "chat"), "C:\\Root" + (WIN ? "\\" : "/") + "chat")
-  assert.strictEqual(joinPath("C:\\Root\\", "chat"), "C:\\Root" + (WIN ? "\\" : "/") + "chat")
+test("joinPath: separator follows the base style", () => {
+  assert.strictEqual(joinPath("C:\\Root", "chat"), "C:\\Root\\chat")
+  assert.strictEqual(joinPath("C:\\Root\\", "chat"), "C:\\Root\\chat")
+  assert.strictEqual(joinPath("C:/Root", "chat"), "C:/Root\\chat")
   assert.strictEqual(joinPath("", "chat"), "chat")
-  assert.strictEqual(joinPath("C:\\Root", "\\chat"), "C:\\Root" + (WIN ? "\\" : "/") + "chat")
+  assert.strictEqual(joinPath("C:\\Root", "\\chat"), "C:\\Root\\chat")
+  assert.strictEqual(joinPath("/home/user", "chat"), "/home/user/chat")
 })
 
 test("joinPath: UNC base keeps its share", () => {
-  assert.strictEqual(joinPath("\\\\server\\share", "chat"), "\\\\server\\share" + (WIN ? "\\" : "/") + "chat")
+  assert.strictEqual(joinPath("\\\\server\\share", "chat"), "\\\\server\\share\\chat")
   assert.strictEqual(joinPath("C:\\Root", ""), "C:\\Root")
   assert.strictEqual(joinPath(null, "chat"), "chat")
 })
@@ -292,20 +306,32 @@ test("RESERVED_WORDS: 4 devices plus COM1-9 and LPT1-9", () => {
 
 // --- validateDirectory -----------------------------------------------------
 
-test("validateDirectory: absolute drive and UNC paths pass", () => {
-  const drive = validateDirectory("C:\\Users\\me\\Scratch Chat")
-  expectOk(drive)
-  assert.strictEqual(drive.ok === true ? drive.value : undefined, "C:\\Users\\me\\Scratch Chat")
-  expectOk(validateDirectory("C:/Users/me/Scratch Chat"))
-  expectOk(validateDirectory("\\\\server\\share\\dir"))
+test("validateDirectory: absolute paths of the host platform pass", () => {
+  if (WIN) {
+    const drive = validateDirectory("C:\\Users\\me\\Scratch Chat")
+    expectOk(drive)
+    assert.strictEqual(drive.ok === true ? drive.value : undefined, "C:\\Users\\me\\Scratch Chat")
+    expectOk(validateDirectory("C:/Users/me/Scratch Chat"))
+    expectOk(validateDirectory("\\\\server\\share\\dir"))
+  } else {
+    expectOk(validateDirectory("/"))
+    expectOk(validateDirectory("/unix/path"))
+    expectOk(validateDirectory("/Users/me/Scratch Chat"))
+  }
 })
 
-test("validateDirectory: relative and drive-only paths fail", () => {
+test("validateDirectory: relative, drive-only and foreign-style paths fail", () => {
   expectCode(validateDirectory("relative\\path"), "path.notAbsolute")
   expectCode(validateDirectory("C:"), "path.notAbsolute")
   expectCode(validateDirectory("C:relative"), "path.notAbsolute")
-  expectCode(validateDirectory("/unix/path"), "path.notAbsolute")
+  expectCode(validateDirectory("~"), "path.notAbsolute")
   expectCode(validateDirectory("\\\\server"), "path.notAbsolute")
+  if (WIN) {
+    expectCode(validateDirectory("/unix/path"), "path.notAbsolute")
+  } else {
+    expectCode(validateDirectory("C:\\Users\\me"), "path.notAbsolute")
+    expectCode(validateDirectory("\\\\server\\share"), "path.notAbsolute")
+  }
 })
 
 test("validateDirectory: wildcards and empty input fail", () => {
