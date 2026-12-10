@@ -51,7 +51,7 @@ windows, the bundle's start-up cost, and the 2.4.5 app against the 2.4.6 SDK. Th
 
 1. **Publish or not.** F5 stays closed until the user says otherwise.
 2. **Delete conversation.** Closed: dropped by decision. Rune has it; this port has no command,
-   dialog or pending-delete bookkeeping, and no phase plans it. Adopt is implemented. See
+   dialog or pending-delete bookkeeping, and no phase plans it. The move into a project is implemented as *Convert*'s root case. See
    [LIMITATIONS.md](LIMITATIONS.md) §12.
 3. **Root project rename.** Closed: done. Rune renamed the root to "Scratch Chats"; the port does
    the same once per project through `project.list`/`project.update` (`src/flows/group.ts`,

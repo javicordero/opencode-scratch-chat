@@ -13,26 +13,13 @@
 import type { SetupContext, SlotMap } from "@opencode/plugin/gui"
 import { Slot } from "@opencode/plugin/gui"
 import { Show } from "solid-js"
-import type { SettingsPort, SessionsPort } from "../shared/types.ts"
-import type { createConvert } from "../flows/convert.ts"
-import type { createWorkspaces } from "../flows/workspaces.ts"
 
 /**
  * Registers the plugin's host slots.
  *
  * @param ctx - The plugin's window context: translation, toasts and the registry.
- * @param deps - The flows and ports the slots act through. Convert and the workspaces flow keep their
- * place so the wiring in ./setup.ts does not change with the pill; this module reads neither.
  */
-export function registerSlots<D>(
-  ctx: SetupContext<D>,
-  deps: {
-    workspaces: ReturnType<typeof createWorkspaces>
-    convert: ReturnType<typeof createConvert>
-    settings: SettingsPort
-    sessions: SessionsPort
-  },
-): void {
+export function registerSlots<D>(ctx: SetupContext<D>): void {
   // Copies the conversation's directory and reports the outcome. The clipboard is asynchronous, so
   // a refusal (a browser window without the permission, a missing API) is an error toast, not a
   // throw the menu would swallow.

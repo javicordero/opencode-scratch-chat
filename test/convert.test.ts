@@ -21,6 +21,12 @@ const TO = joinPath(OUT, "2026-12-08-chat")
 
 interface FsState {
   existing: Set<string>
+  // Paths that exist but are not empty directories (files, or folders with entries).
+  nonEmpty: Set<string>
+  // Paths that read as files, so isDirectory answers false.
+  files: Set<string>
+  // Make copyTree leave a file instead of a directory at the destination.
+  copyAsFile: boolean
   copyTree: [string, string][]
   removed: string[]
   copyOk: boolean
@@ -32,6 +38,9 @@ interface FsState {
 function makeFs(init: Partial<FsState> = {}): { fs: ScratchFsPort; state: FsState } {
   const state: FsState = {
     existing: new Set<string>([ROOT, FROM, OUT]),
+    nonEmpty: new Set<string>(),
+    files: new Set<string>(),
+    copyAsFile: false,
     copyTree: [],
     removed: [],
     copyOk: true,
@@ -43,14 +52,19 @@ function makeFs(init: Partial<FsState> = {}): { fs: ScratchFsPort; state: FsStat
   const fs: ScratchFsPort = {
     localAppData: async (): Promise<string> => "C:\\Users\\someone\\AppData\\Local",
     exists: async (path: string): Promise<boolean> => state.existing.has(path),
-    isDirectory: async (): Promise<boolean> => state.isDir,
+    isDirectory: async (path: string): Promise<boolean> => !state.files.has(path),
+    isEmpty: async (path: string): Promise<boolean> =>
+      state.existing.has(path) && !state.nonEmpty.has(path),
     mkdirs: async (path: string): Promise<boolean> => {
       state.existing.add(path)
       return true
     },
     copyTree: async (from: string, to: string): Promise<boolean> => {
       state.copyTree.push([from, to])
-      if (state.copyOk) state.existing.add(to)
+      if (state.copyOk) {
+        state.existing.add(to)
+        if (state.copyAsFile) state.files.add(to)
+      }
       return state.copyOk
     },
     removeTree: async (path: string): Promise<boolean> => {
@@ -168,11 +182,11 @@ test("plan: invalid name and location keep their codes", async () => {
   expectCode(await convert.plan(SESSION.id, { name: "demo", location: "" }), "path.notAbsolute")
 })
 
-test("plan: a missing location is path.notWritable", async () => {
+test("plan: a missing location is path.missing, as in the move variant", async () => {
   const { convert } = makeConvert()
   expectCode(
     await convert.plan(SESSION.id, { name: "demo", location: "C:\\Missing" }),
-    "path.notWritable",
+    "path.missing",
   )
 })
 
@@ -186,6 +200,19 @@ test("plan: the copy cannot land on, in or under the source", async () => {
   const inside = makeConvert()
   expectCode(
     await inside.convert.plan(SESSION.id, { name: "deeper", location: FROM }),
+    "convert.sameFolder",
+  )
+
+  // A destination above the source would copy the chat into its own ancestor.
+  const ancestorRoot = "C:\\Users\\someone\\Scratch Chat"
+  const ancestorFrom = joinPath(ancestorRoot, "chat")
+  const ancestor = makeConvert({
+    session: { ...SESSION, directory: ancestorFrom },
+    root: ancestorRoot,
+    fsState: { existing: new Set([ancestorRoot, ancestorFrom, "C:\\Users", "C:\\Users\\someone"]) },
+  })
+  expectCode(
+    await ancestor.convert.plan(SESSION.id, { name: "someone", location: "C:\\Users" }),
     "convert.sameFolder",
   )
 })
@@ -211,9 +238,29 @@ test("plan: a destination at or inside the scratch root is convert.sameFolder", 
   assert.deepStrictEqual(inside.sdkState.moves, [], "a rejected plan moved the session")
 })
 
-test("plan: an existing destination is target.exists", async () => {
-  const { convert } = makeConvert({ fsState: { existing: new Set([ROOT, FROM, OUT, TO]) } })
+test("plan: a non-empty destination is target.exists", async () => {
+  const { convert } = makeConvert({
+    fsState: { existing: new Set([ROOT, FROM, OUT, TO]), nonEmpty: new Set([TO]) },
+  })
   expectCode(await convert.plan(SESSION.id, { name: "2026-12-08-chat", location: OUT }), "target.exists")
+})
+
+test("plan: an existing empty destination is reusable", async () => {
+  const { convert } = makeConvert({ fsState: { existing: new Set([ROOT, FROM, OUT, TO]) } })
+  const planned = await convert.plan(SESSION.id, { name: "2026-12-08-chat", location: OUT })
+  assert.ok(planned.ok, "plan failed: " + JSON.stringify(planned))
+  if (!planned.ok) return
+  assert.strictEqual(planned.value.reused, true)
+
+  const ran = await convert.run(planned.value)
+  assert.ok(ran.ok, "run failed: " + JSON.stringify(ran))
+  if (!ran.ok) return
+  assert.strictEqual(ran.value.directory, TO)
+})
+
+test("plan: a location that is not a directory is path.notDirectory", async () => {
+  const { convert } = makeConvert({ fsState: { files: new Set([OUT]) } })
+  expectCode(await convert.plan(SESSION.id, { name: "demo", location: OUT }), "path.notDirectory")
 })
 
 test("plan: success carries from, to and the session", async () => {
@@ -286,7 +333,7 @@ test("run: a move the server did not honor is move.failed and deletes nothing", 
 })
 
 test("run: a partial copy is rolled back before the move", async () => {
-  const { convert, fsState, sdkState } = makeConvert({ fsState: { isDir: false } })
+  const { convert, fsState, sdkState } = makeConvert({ fsState: { copyAsFile: true } })
   const planned = await convert.plan(SESSION.id, { name: "2026-12-08-chat", location: OUT })
   assert.ok(planned.ok)
   if (!planned.ok) return
@@ -302,9 +349,22 @@ test("run: a failed git init rolls the copy back and never moves", async () => {
   assert.ok(planned.ok)
   if (!planned.ok) return
 
-  expectCode(await convert.run(planned.value), "copy.partial")
+  expectCode(await convert.run(planned.value), "git.failed")
   assert.deepStrictEqual(fsState.removed, [TO])
   assert.deepStrictEqual(sdkState.moves, [])
+})
+
+test("run: a destination already inside a Git work tree is not given a nested repository", async () => {
+  const { convert, fsState } = makeConvert({
+    fsState: { existing: new Set([ROOT, FROM, OUT, "C:\\Out\\.git"]) },
+  })
+  const planned = await convert.plan(SESSION.id, { name: "2026-12-08-chat", location: OUT })
+  assert.ok(planned.ok, "plan failed: " + JSON.stringify(planned))
+  if (!planned.ok) return
+
+  const ran = await convert.run(planned.value)
+  assert.ok(ran.ok, "run failed: " + JSON.stringify(ran))
+  assert.deepStrictEqual(fsState.gitInits, [], "a nested repository was initialized")
 })
 
 test("run: a failed copy is copy.failed with nothing to roll back", async () => {
@@ -325,6 +385,7 @@ test("run: a destination that appeared after plan is target.exists", async () =>
   if (!planned.ok) return
 
   fsState.existing.add(TO)
+  fsState.nonEmpty.add(TO)
   expectCode(await convert.run(planned.value), "target.exists")
   assert.deepStrictEqual(fsState.copyTree, [])
 })

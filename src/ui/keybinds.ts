@@ -43,7 +43,7 @@ export type KeybindString = Key | `${Modifier}+${Key}` | `${Modifier}+${Modifier
  * the plain AltGr space.
  *
  * None of them collides with the host: `packages/app/src` binds no chord with these modifier sets
- * for n, m, c or e. It takes `mod+alt` for b, l, o, g, `[`, `]`, `.` and w
+ * for n, m or c. It takes `mod+alt` for b, l, o, g, `[`, `]`, `.` and w
  * (`new-session/workspace/selector.tsx:89`, `new-session/commands.tsx:46`,
  * `new-session/view.tsx:214`, `session/commands/use-session-commands.tsx:756`, `:764`, `:772`,
  * `shell/commands/command.test.ts:95`, `shell/titlebar/titlebar.tsx:593`), and `mod+shift` for a,
@@ -55,10 +55,8 @@ export const KEYBINDS = {
   newChat: "mod+alt+shift+n",
   /** Starts a project folder anywhere and opens a new chat inside it. */
   newProject: "mod+alt+shift+m",
-  /** Copies the current scratch chat into a project folder of its own. */
+  /** Converts the current conversation into a project folder of its own. */
   convert: "mod+shift+c",
-  /** Moves the root conversation into a folder of its own under the scratch root. */
-  adopt: "mod+shift+e",
 } as const satisfies Readonly<
-  Record<"newChat" | "newProject" | "convert" | "adopt", KeybindString>
+  Record<"newChat" | "newProject" | "convert", KeybindString>
 >

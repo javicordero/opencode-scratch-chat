@@ -55,6 +55,7 @@ export function createBridge(ctx: BridgeContext): Bridge {
       localAppData: () => ctx.main(fsIpc).localAppData(),
       exists: (path) => ctx.main(fsIpc).exists({ path }),
       isDirectory: (path) => ctx.main(fsIpc).isDirectory({ path }),
+      isEmpty: (path) => ctx.main(fsIpc).isEmpty({ path }),
       mkdirs: (path) => ctx.main(fsIpc).mkdirs({ path }),
       copyTree: (from, to) => ctx.main(fsIpc).copyTree({ from, to }),
       removeTree: (path) => ctx.main(fsIpc).removeTree({ path }),

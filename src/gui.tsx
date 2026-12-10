@@ -5,6 +5,7 @@
 // shows the plugin costs only these imports.
 
 import { createKeyed, Plugin } from "@opencode/plugin/gui"
+import { createConversion } from "./flows/conversion.ts"
 import { createConvert } from "./flows/convert.ts"
 import { createGroup } from "./flows/group.ts"
 import { createProjects } from "./flows/projects.ts"
@@ -50,13 +51,19 @@ export default Plugin.define({
       sessions: bridge.sessions,
       clients: bridge.clients,
     })
+    const conversion = createConversion({
+      convert,
+      workspaces,
+      sessions: bridge.sessions,
+      settings,
+    })
     const group = createGroup({
       settings,
       sessions: bridge.sessions,
       clients: bridge.clients,
       bookkeeping,
     })
-    registerUi(ctx, { settings, bridge, workspaces, projects, convert })
+    registerUi(ctx, { settings, bridge, workspaces, projects, conversion })
     // The group can only be named once it has a first session, and setup must not wait for one:
     // `createKeyed` re-runs with the session count and keeps the run under the plugin's owner, so
     // there is no timer to fire after the window or plugin is gone. The rename itself is left

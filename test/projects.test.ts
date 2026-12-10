@@ -56,6 +56,8 @@ function makeFs(init: Partial<FsState> = {}): { fs: ScratchFsPort; state: FsStat
       if (state.throwing.has(path)) throw new Error('Ipc "local.fs" is unavailable: failed')
       return state.existing.has(path) && !state.files.has(path)
     },
+    isEmpty: async (path: string): Promise<boolean> =>
+      state.existing.has(path) && !state.files.has(path),
     mkdirs: async (path: string): Promise<boolean> => {
       state.mkdirs.push(path)
       if (state.deny.has(path)) return false

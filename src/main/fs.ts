@@ -73,6 +73,23 @@ export async function isDirectory(target: string): Promise<boolean> {
 }
 
 /**
+ * Whether `target` is an existing directory with no entries. A file, a missing path or an
+ * unreadable one reads as false: only a folder that can hold a copy is "empty".
+ *
+ * @param target - An absolute path.
+ * @returns True for an empty directory.
+ */
+export async function isEmpty(target: string): Promise<boolean> {
+  const dir = requireAbsolute(target, "path")
+  try {
+    if (!(await fs.stat(dir)).isDirectory()) return false
+    return (await fs.readdir(dir)).length === 0
+  } catch {
+    return false
+  }
+}
+
+/**
  * Creates `target` and every missing parent, idempotently.
  *
  * @param target - An absolute directory path.
@@ -89,14 +106,16 @@ export async function mkdirs(target: string): Promise<boolean> {
 }
 
 /**
- * Copies a directory tree, refusing to write over an existing destination: with `force: false` and
- * `errorOnExist: true`, a destination that appears between the check and the copy also fails instead
- * of merging, so a converted chat never lands on files the user already has.
+ * Copies a directory tree. A missing destination is created; an existing one is reused only when
+ * it is an empty directory, and even then nothing already there is overwritten (`force: false`):
+ * a file that appears between the check and the copy is skipped, never replaced, so a converted
+ * chat never lands on files the user already has.
  *
  * @param from - The absolute source directory.
- * @param to - The absolute destination; it must not exist yet.
+ * @param to - The absolute destination; missing, or an empty directory.
  * @returns True once the copy finished.
- * @throws When the source is not a directory, the destination exists, or the copy fails.
+ * @throws When the source is not a directory, the destination is a file or is not empty, or the
+ *   copy fails.
  */
 export async function copyTree(from: string, to: string): Promise<boolean> {
   const source = requireAbsolute(from, "from")
@@ -105,9 +124,14 @@ export async function copyTree(from: string, to: string): Promise<boolean> {
     throw new Error("copyTree: source is not a directory: " + source)
   }
   if (await exists(destination)) {
-    throw new Error("copyTree: destination already exists: " + destination)
+    if (!(await isDirectory(destination))) {
+      throw new Error("copyTree: destination is not a directory: " + destination)
+    }
+    if ((await fs.readdir(destination)).length > 0) {
+      throw new Error("copyTree: destination already exists: " + destination)
+    }
   }
-  await fs.cp(source, destination, { recursive: true, errorOnExist: true, force: false })
+  await fs.cp(source, destination, { recursive: true, force: false, errorOnExist: false })
   return true
 }
 

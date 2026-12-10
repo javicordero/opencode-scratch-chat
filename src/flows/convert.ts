@@ -1,5 +1,6 @@
 import { isInsideRoot, joinPath, samePath, validateDirectory, validateName } from "../shared/paths.ts"
 import { fail, ok, type Result } from "../shared/result.ts"
+import { ensureRepository, inspectDestination, overlapsRoot } from "./destination.ts"
 import type {
   ClientPorts,
   ScratchFsPort,
@@ -21,6 +22,8 @@ export interface ConvertPlan {
   readonly from: string
   readonly to: string
   readonly session: SessionView
+  // The destination existed (empty) before this conversion: it is reused, never rolled back.
+  readonly reused: boolean
 }
 
 export interface Convert {
@@ -68,22 +71,35 @@ export function createConvert(deps: ConvertDeps): Convert {
     const location = validateDirectory(input ? input.location : "")
     if (!location.ok) return carry(location)
 
-    if (!(await fs.exists(location.value))) return fail("path.notWritable", location.value)
+    if (!(await fs.exists(location.value))) return fail("path.missing", location.value)
+    if (!(await fs.isDirectory(location.value))) return fail("path.notDirectory", location.value)
 
     const to: string = joinPath(location.value, name.value)
     // The destination must become a project of its own. The scratch root is one project already
-    // (its own .git), so a folder at or under it would resolve back to the same project: no new
-    // project, and the UI would keep offering Convert. Rejected before anything is copied.
-    if (samePath(root, to) || isInsideRoot(root, to)) return fail("convert.sameFolder", to)
+    // (its own .git), so a folder at, under or above it would resolve back to (or wrap) the same
+    // project: no new project, and the UI would keep offering Convert. Rejected before anything
+    // is copied.
+    if (overlapsRoot(root, to)) return fail("convert.sameFolder", to)
     // A copy into itself, into a parent or into a child would recurse or overwrite.
-    if (samePath(from, to) || isInsideRoot(from, to)) return fail("convert.sameFolder", to)
-    if (await fs.exists(to)) return fail("target.exists", to)
+    if (
+      samePath(from, to) ||
+      isInsideRoot(from, to) ||
+      isInsideRoot(to, from)
+    ) {
+      return fail("convert.sameFolder", to)
+    }
 
-    return ok({ from, to, session })
+    // Missing is free; an existing empty folder is reused; anything else is refused before
+    // the copy (see destination.ts for the policy shared with the move variant).
+    const destination = await inspectDestination(fs, to)
+    if (!destination.ok) return carry(destination)
+
+    return ok({ from, to, session, reused: destination.value.exists })
   }
 
   // Never destructive: the source stays. A copy made before a failure is rolled back only while
-  // the session has not been asked to move; after a move the folder is never removed.
+  // the session has not been asked to move; after a move the folder is never removed (see
+  // destination.ts for the rule both variants follow).
   async function run(
     planned: ConvertPlan | null | undefined,
   ): Promise<Result<{ directory: string }>> {
@@ -92,20 +108,26 @@ export function createConvert(deps: ConvertDeps): Convert {
     }
     const { from, to, session } = planned
 
-    // plan() checked this; re-checking keeps a race from merging into an existing folder.
-    if (await fs.exists(to)) return fail("target.exists", to)
+    // plan() checked this; re-checking keeps a race from merging into a folder that filled up.
+    const destination = await inspectDestination(fs, to)
+    if (!destination.ok) return carry(destination)
+    const reused: boolean = destination.value.exists
 
     if (!(await fs.copyTree(from, to))) return fail("copy.failed", to)
 
     if (!(await fs.isDirectory(to))) {
-      // Before the move: dropping the partial copy keeps the next attempt clean.
-      await fs.removeTree(to)
+      // Before the move: dropping the partial copy keeps the next attempt clean. A folder
+      // that was already there is never removed, even when the copy into it failed.
+      if (!reused) await fs.removeTree(to)
       return fail("copy.partial", to)
     }
 
-    if (!(await fs.gitInit(to))) {
-      await fs.removeTree(to)
-      return fail("copy.partial", to)
+    const repository = await ensureRepository(fs, to)
+    if (!repository.ok) {
+      // Before the move: a copy this call made is dropped so the next attempt is clean. A folder
+      // that was already there is never removed.
+      if (!reused) await fs.removeTree(to)
+      return carry(repository)
     }
 
     const client = clients.clientFor(session.server)

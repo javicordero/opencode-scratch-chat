@@ -217,13 +217,15 @@ git -C "C:\Users\someone\Desktop\demo" rev-parse --show-toplevel
 
 ### 4.3 F3 — Convert to Project
 
-Only meaningful on a scratch chat (a session under the root). Palette: **Convert to Project**.
+Meaningful for a scratch chat (a session under the root) and for the root conversation itself. Palette: **Convert to Project**.
 
 | Step | Expected |
 |---|---|
 | Convert with the session mid-turn | Refused: "The conversation is working. Try again when it finishes." Nothing copied |
-| Convert to a destination that exists | Refused with "That folder already exists…"; nothing removed |
-| Convert a finished session | Toast "Converted to a project: <name>"; the session stays open, `location.directory` is the destination, the project is registered, the tree is identical |
+| Convert to an existing **empty** folder | Reused: the session moves there and nothing in it is overwritten |
+| Convert to an existing non-empty folder | Refused with "That folder already exists…"; nothing removed |
+| Convert to a folder inside a Git work tree | No nested repository is created; the outer project keeps the folder |
+| Convert a finished session | Toast "Converted to a project: <name>" for a chat folder, or "Moved into its own folder" for the root conversation; the session stays open, `location.directory` is the destination, the project is registered, the tree is identical |
 | After the conversion | **The source folder still exists.** A 204 from the move is never rolled back |
 | Compare trees | Same files and sizes; no `.git` carried over; the destination has its own `.git` |
 
@@ -238,9 +240,9 @@ Settings → search **Scratch Chats**, or the **Scratch Chat Settings** command.
 
 | Step | Expected |
 |---|---|
-| Open | Page shows Root folder (default path or "Not set yet"), Show conversation actions, the shortcut readout |
+| Open | Page shows Root folder (default path or "Not set yet"), Initialize Git in new projects, the shortcut readout |
 | Change the root to a throwaway folder, create a session, restart the app | The session lands under the new root; the setting survives the restart |
-| Toggle "Show conversation actions" off | Adopt disappears from the palette for the current conversation |
+| Toggle "Initialize Git in new projects" off | New project folders get no repository; Convert still ensures one at its destination |
 | Clear the root | It reads as unset; the default root comes back on next use |
 
 The value lives in `plugin.<id>.prefs` in `drafts.sqlite`, so "persists across restarts" also proves the
@@ -278,7 +280,7 @@ a failure reads as a parity bug with a file to open, not as a surprise.
 Facts: `src/ui/titlebar.tsx` registers both pills, and each tooltip is `ctx.keybinds.keybind("<plugin>.<command>")`
 joined with `+` (`titlebar.shortcut` is the bare `{{keys}}`), which is why a rebind shows up without reloading.
 The chords come from `src/ui/keybinds.ts`: `newChat` = `ctrl+alt+n`, `newProject` = `ctrl+alt+shift+m`,
-`convert` = `mod+alt+c`; the `project` command carries the same bind (`src/ui/commands.ts`). A pill whose
+`convert` = `mod+shift+c` (`src/ui/keybinds.ts`). A pill whose
 command has no keys shows no tooltip rather than an empty pair.
 
 #### Default shortcuts and rebinding
@@ -286,7 +288,7 @@ command has no keys shows no tooltip rather than an empty pair.
 | Step | Expected |
 |---|---|
 | `Ctrl+Alt+N` with a scratch chat focused | A new scratch chat opens in its own folder |
-| `Ctrl+Alt+C` on a scratch chat | The Convert dialog opens |
+| `Ctrl+Shift+C` on a scratch chat or on the root conversation | The Convert dialog opens |
 | `Ctrl+Alt+Shift+M` | The New project dialog opens |
 | Settings › Shortcuts, rebind New scratch chat to `Ctrl+Alt+Y` | The new chord creates a scratch chat, `Ctrl+Alt+N` no longer does, and the pill tooltip shows `Ctrl+Alt+Y` at once |
 | Restart the app | The custom chord survives, and the tooltip and shortcut chip still show it |
@@ -294,14 +296,14 @@ command has no keys shows no tooltip rather than an empty pair.
 
 Rebinds belong to the host, not to the plugin: they are not in `opencode.json`. `Command.bind` is only the
 default and `ctx.keybinds.keybind()` returns the effective value, reactively (`packages/plugin/src/gui/host-apis.ts:1242-1248`).
-Convert's `mod+alt+c` is `Ctrl+Alt+C` on Windows and `Cmd+Alt+C` on macOS (`src/ui/keybinds.ts`).
+Convert's `mod+shift+c` is `Ctrl+Shift+C` on Windows and `Cmd+Shift+C` on macOS (`src/ui/keybinds.ts`).
 
 #### Composer pill
 
 | Session | Expected |
 |---|---|
-| A scratch chat inside the root, not the root itself | Pill "Convert to Project…" |
-| A conversation whose folder **is** the root | Pill "Adopt into workspace…" |
+| A scratch chat inside the root, not the root itself | Pill "Convert" |
+| A conversation whose folder **is** the root | Pill "Convert" (the same dialog, moving the conversation out) |
 | A conversation outside the root | No pill |
 | A conversation that is working (busy) | No pill |
 | Switch tabs quickly | The pill follows the routed session and never shows on the wrong one |
@@ -327,7 +329,8 @@ row were removed when the pill took over, so seeing either is a regression.
 | Open New project | Title "Start New Project", fields Name and Location (with **Choose…**), buttons **Cancel** / **Create project**. No subtitle line |
 | Open Convert | Title "Convert to Project", fields Name and Location, buttons **Cancel** / **Convert**. No subtitle line |
 | Existing folder in New project | "That folder already exists. Choose another name." under the field (`error.name.exists`) |
-| Existing folder in Convert | "That folder already exists. Convert will not overwrite it; choose another name." (`error.target.exists`, `src/flows/convert.ts`) |
+| Existing non-empty folder in Convert | "That folder already exists. Convert will not overwrite it; choose another name." (`error.target.exists`, `src/flows/destination.ts`) |
+| Existing empty folder in Convert | No error: the folder is reused |
 | Switch language with a dialog open | Its title, fields, buttons and error line change too |
 
 Read the copy in both languages against `src/ui/i18n.ts`: the English and Spanish strings are the source of truth,
@@ -337,9 +340,9 @@ so a paraphrase in the UI is a bug in the UI.
 
 | Step | Expected |
 |---|---|
-| Open it | Four rows: **Root folder**, **Show conversation actions**, **New scratch chat shortcut**, **Convert to Project shortcut** |
+| Open it | Four rows: **Root folder**, **Initialize Git in new projects**, **New scratch chat shortcut**, **Convert to Project shortcut** |
 | Page icon | The comment icon in the settings list and on the page (`icon: "comment"`, `src/ui/settings.tsx`) |
-| Both shortcuts bound | `Ctrl+Alt+N` and `Ctrl+Alt+C` as chips, read through `ctx.keybinds.keybind()`, so they follow a change made in Settings › Shortcuts while this page stays open |
+| Both shortcuts bound | `Ctrl+Alt+Shift+N` and `Ctrl+Shift+C` as chips, read through `ctx.keybinds.keybind()`, so they follow a change made in Settings › Shortcuts while this page stays open |
 | Unbind one in Settings › Shortcuts | That row reads "No shortcut bound" (`settings.shortcut.unbound`) and shows no chip, without a reload |
 | Change the root | Saved at once and kept after a restart |
 
@@ -349,7 +352,7 @@ so a paraphrase in the UI is a bug in the UI.
 |---|---|
 | Settings › language to Spanish, settings page open | Page title, rows and buttons switch to Spanish with no reload |
 | Open a dialog in Spanish | Title, fields and buttons in Spanish; an error shows the Spanish message, not the English one |
-| Composer pill in Spanish | "Convertir en proyecto…" / "Adoptar en workspace…" |
+| Composer pill in Spanish | "Convertir" (un solo texto para ambos orígenes) |
 | Back to English | Everything returns; no Spanish text is left behind |
 
 #### Folders and the single repository

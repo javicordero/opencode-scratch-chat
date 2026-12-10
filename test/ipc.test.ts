@@ -21,6 +21,7 @@ const EXPECTED_METHODS: readonly string[] = [
   "localAppData",
   "exists",
   "isDirectory",
+  "isEmpty",
   "mkdirs",
   "copyTree",
   "removeTree",
@@ -62,7 +63,7 @@ test("scratchFs: the token id follows ctx.id under the host rule", () => {
   assert.strictEqual(ownedBy("fs", RUNTIME_PLUGIN_ID), false)
 })
 
-test("ScratchFs: methods are exactly the seven fs methods", () => {
+test("ScratchFs: methods are exactly the eight fs methods", () => {
   assert.deepStrictEqual(Object.keys(ScratchFs.spec.methods).sort(), EXPECTED_METHODS.slice().sort())
   for (let i = 0; i < EXPECTED_METHODS.length; i += 1) {
     const name = EXPECTED_METHODS[i] as string

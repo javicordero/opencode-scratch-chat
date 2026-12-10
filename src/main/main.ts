@@ -4,7 +4,7 @@
 
 import type { MainContext } from "@opencode/plugin/gui/main"
 import { scratchFs } from "../shared/ipc.ts"
-import { copyTree, exists, isDirectory, localAppData, mkdirs, removeTree } from "./fs.ts"
+import { copyTree, exists, isEmpty, isDirectory, localAppData, mkdirs, removeTree } from "./fs.ts"
 import { gitInit } from "./git.ts"
 
 /**
@@ -18,6 +18,7 @@ export function main(ctx: MainContext): void {
     localAppData: () => localAppData(),
     exists: (input) => exists(input.path),
     isDirectory: (input) => isDirectory(input.path),
+    isEmpty: (input) => isEmpty(input.path),
     mkdirs: (input) => mkdirs(input.path),
     copyTree: (input) => copyTree(input.from, input.to),
     removeTree: (input) => removeTree(input.path),

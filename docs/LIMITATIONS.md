@@ -26,7 +26,7 @@ no slot above the session list, and no way to add a section to the sidebar.
 
 **Why.** The sidebar's own slots are private to the built-in plugins.
 
-**What is left.** The commands (palette and keybind) plus `session.header` for *Convert*, and
+**What is left.** The commands (palette and keybind) plus the composer pill for *Convert*, and
 optionally a `Panel` with its own tab or a `TitlebarItem`. None of these is the sidebar; the port
 does not promise one. See [ARCH.md](ARCH.md) §5.
 
@@ -139,7 +139,7 @@ writes anything at the root except `.git` and conversation folders.
 
 **What happens.** Rune also deletes a chat with its folder (including the `delete.locked` best-effort
 path). The V2 port does not: the command, its confirmation dialog, the `delete.*` error codes and the
-pending-delete bookkeeping were removed by decision. Adopt, the other half of the old item, is kept.
+pending-delete bookkeeping were removed by decision. The move half of the old item is kept as the root case of *Convert*.
 
 **Why.** Scope: Delete was not needed to prove the API (see PORT-V2 §6), and the decision is to leave
 the destructive flow out rather than carry it half-verified.

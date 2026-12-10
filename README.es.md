@@ -24,25 +24,21 @@ y una forma de convertir una conversación en proyecto sin perder contexto.
 
 ## Qué hace
 
-- **Nuevo chat scratch.** Crea `<raíz>\<AAAA-MM-DD>-<slug>` (la fecha local y un slug del prompt,
-  `chat` cuando no hay ninguno), asegura que existan la raíz y su único `.git`, y abre un chat nuevo
-  en esa carpeta. Sin diálogo. La app muestra la raíz como un único proyecto, **Scratch Chats**,
-  mientras cada conversación trabaja en su propio directorio.
-- **Nuevo proyecto.** Un diálogo con nombre y ubicación: una carpeta dentro de una carpeta
-  contenedora existente, `git init` en ella (activado por defecto; `vcs.init` del servidor como
-  alternativa) y un chat nuevo vacío abierto dentro.
-- **Convertir en proyecto.** Copia el chat scratch abierto a una carpeta propia, inicializa allí un
-  repositorio y mueve la sesión. El id y el historial de la sesión se mantienen; la carpeta de origen
-  nunca se borra.
-- **Convertir en proyecto… (adoptar).** Mueve a su propia carpeta una conversación que se había
-  iniciado en la propia raíz, conservando id e historial.
-- Catálogos en inglés y español, y una franja bajo la ventana con las dos acciones de sesión.
+- **Nuevo chat scratch.** Abre una conversación sin proyecto asociado.
+- **Nuevo proyecto.** Pide un nombre y una ubicación, crea la carpeta y abre dentro un chat nuevo y
+  vacío, listo para trabajar.
+- **Convertir en proyecto.** Convierte el chat scratch abierto en un proyecto propio. La
+  conversación conserva su historial y no se borra nada.
+- Disponible en inglés y español. Las dos acciones de sesión también están en una barra bajo la
+  ventana.
 
 No todas las conversaciones necesitan convertirse en proyecto: los chats scratch siguen como
 carpetas dentro de la raíz compartida, y un proyecto se puede crear en cualquier momento. Scratch
 Chat es código abierto (MIT).
 
 ## Demo
+
+![Vista previa animada de Scratch Chat](docs/assets/teaser.gif)
 
 Vídeo próximamente: `docs/assets/demo.mp4`.
 
@@ -55,8 +51,8 @@ La interfaz actual del plugin, con **Nuevo chat scratch**, **Nuevo proyecto** y 
 
 ![Barra lateral de Rune en el fork OpenCode Rune](docs/assets/rune-sidebar.png)
 
-Esto es solo una prueba de cómo se vería en el fork OpenCode Rune: con el fork se puede editar la UI
-nativa, más de lo que permite un plugin. NO representa el plugin actual.
+(Solo una vista previa de cómo se vería en el fork OpenCode Rune: el fork permite editar la UI
+nativa, que va más allá de un plugin. No representa el plugin actual.)
 
 ## Acciones y atajos
 
@@ -67,15 +63,14 @@ la franja bajo la ventana.
 | --- | --- | --- |
 | Nuevo chat scratch | Franja bajo la ventana | `Ctrl+Alt+Shift+N` |
 | Nuevo proyecto | Franja bajo la ventana | `Ctrl+Alt+Shift+M` |
-| Convertir en proyecto | Píldora del compositor (dentro de una carpeta scratch) | `Ctrl+Shift+C` |
-| Convertir en proyecto… (adoptar) | Píldora del compositor (en la raíz) | `Ctrl+Shift+E` |
+| Convertir en proyecto | Píldora del compositor | `Ctrl+Shift+C` |
 | Ajustes de Scratch Chat | Página de ajustes | ninguno |
 
 La píldora del compositor se oculta mientras la conversación está trabajando. El menú de ubicación de
 la conversación añade **Copiar ruta**, y la página de ajustes contiene la carpeta raíz, el interruptor
 de Git y las dos filas de atajos.
 
-Las cuatro acciones tienen atajos por defecto, y todos se pueden reasignar o borrar en
+Las tres acciones tienen atajos por defecto, y todos se pueden reasignar o borrar en
 **Ajustes › Atajos** del host; las filas de la página de ajustes del plugin son solo informativas. El
 host los guarda en su propio `settings.v3`, no en `opencode.json`. Los valores por defecto usan `mod`
 (Ctrl en Windows) con un `shift` extra: en Windows `Ctrl+Alt` es **AltGr** y el compositor se queda
@@ -103,6 +98,14 @@ Estas preferencias viven en el almacén `prefs` del propio plugin, no en `openco
 - **Node.js 20 o superior** para compilar el bundle (CI usa Node 24).
 
 ## Instalación
+
+### Instálalo con tu agente de IA
+
+Copia este prompt en tu agente de IA:
+
+```text
+Instala el plugin Scratch Chat en OpenCode Desktop: añade "opencode-scratch-chat" al array plugins de mi opencode.json global (~/.config/opencode/opencode.json) y reinicia OpenCode.
+```
 
 **npm:** [opencode-scratch-chat](https://www.npmjs.com/package/opencode-scratch-chat) 1.0.0 está
 publicado en npm:

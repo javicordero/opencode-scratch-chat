@@ -8,7 +8,6 @@ import {
   initialForm,
   previewPath,
   projectDialogSeed,
-  splitFolderPath,
   usableProjectLocation,
   validateForm,
   type DialogForm,
@@ -26,7 +25,6 @@ function form(name: string, location: string): DialogForm {
 test("initialForm starts empty, and carries the seed it is given", () => {
   assert.deepEqual(initialForm("project"), { kind: "project", name: "", location: "" })
   assert.deepEqual(initialForm("convert"), { kind: "convert", name: "", location: "" })
-  assert.deepEqual(initialForm("adopt"), { kind: "adopt", name: "", location: "" })
   assert.deepEqual(initialForm("convert", { name: "chat-1", location: LOCATION }), {
     kind: "convert",
     name: "chat-1",
@@ -136,35 +134,6 @@ test("fieldError shows a typed field's own validation, but never an empty one", 
   assert.equal(fieldError(form("app", "relative"), "location", null), "path.notAbsolute")
   assert.equal(fieldError(form("app", LOCATION), "name", null), null)
   assert.equal(fieldError(form("app", LOCATION), "location", null), null)
-})
-
-test("splitFolderPath splits a Windows folder into its parent and leaf, with either separator", () => {
-  assert.deepEqual(splitFolderPath("C:\\Work\\app"), { location: "C:\\Work", name: "app" })
-  assert.deepEqual(splitFolderPath("C:/Work/app"), { location: "C:/Work", name: "app" })
-  assert.deepEqual(splitFolderPath("C:\\Work\\app\\"), { location: "C:\\Work", name: "app" })
-  assert.deepEqual(splitFolderPath("  C:\\Work\\app  "), { location: "C:\\Work", name: "app" })
-})
-
-test("splitFolderPath keeps a root whole and has no leaf for it", () => {
-  assert.deepEqual(splitFolderPath(""), { location: "", name: "" })
-  assert.deepEqual(splitFolderPath("C:\\"), { location: "C:\\", name: "" })
-  assert.deepEqual(splitFolderPath("\\\\server\\share"), {
-    location: "\\\\server\\share",
-    name: "",
-  })
-})
-
-test("splitFolderPath understands UNC paths", () => {
-  assert.deepEqual(splitFolderPath("\\\\server\\share\\team\\app"), {
-    location: "\\\\server\\share\\team",
-    name: "app",
-  })
-})
-
-test("a split folder previews exactly the folder that was picked", () => {
-  const picked = "C:\\Work\\app"
-  const split = splitFolderPath(picked)
-  assert.equal(previewPath({ kind: "adopt", ...split }), picked)
 })
 
 test("previewPath joins the parent and the name, and shows the parent alone otherwise", () => {

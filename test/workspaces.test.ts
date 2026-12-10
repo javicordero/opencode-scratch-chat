@@ -23,6 +23,8 @@ interface FsState {
   base: string
   existing: Set<string>
   dirs: Set<string>
+  // Directories that exist but hold entries, so isEmpty answers false.
+  nonEmpty: Set<string>
   deny: Set<string>
   mkdirs: string[]
   gitInits: string[]
@@ -37,6 +39,7 @@ function makeFs(init: Partial<FsState> = {}): { fs: ScratchFsPort; state: FsStat
     base: BASE,
     existing: new Set<string>(),
     dirs: new Set<string>(),
+    nonEmpty: new Set<string>(),
     deny: new Set<string>(),
     mkdirs: [],
     gitInits: [],
@@ -57,6 +60,8 @@ function makeFs(init: Partial<FsState> = {}): { fs: ScratchFsPort; state: FsStat
       state.dirs.add(path)
       return true
     },
+    isEmpty: async (path: string): Promise<boolean> =>
+      state.existing.has(path) && state.dirs.has(path) && !state.nonEmpty.has(path),
     copyTree: async (): Promise<boolean> => true,
     removeTree: async (path: string): Promise<boolean> => {
       state.removed.push(path)
@@ -67,6 +72,7 @@ function makeFs(init: Partial<FsState> = {}): { fs: ScratchFsPort; state: FsStat
       state.gitInits.push(path)
       if (!state.gitInitOk) return false
       state.existing.add(joinPath(path, ".git"))
+      state.nonEmpty.add(path)
       return true
     },
   }
@@ -436,28 +442,29 @@ test("list: sessions.list throwing yields an empty list", () => {
 
 
 const ROOT = joinPath(BASE, "Scratch Chat")
+const PROJECTS = joinPath(BASE, "Projects")
 
 function rootState(): Partial<FsState> {
   return { existing: new Set([ROOT, joinPath(ROOT, ".git")]) }
 }
 
-test("adopt: a location creates the final folder, moves the session and verifies it", async () => {
-  const location = joinPath(BASE, "Projects")
-  const final = joinPath(location, "mi-chat")
+test("adopt: a location creates the final folder, gits it, moves the session and verifies it", async () => {
+  const final = joinPath(PROJECTS, "mi-chat")
   const { workspaces, fsState, sdkState } = make({
     root: ROOT,
     rows: [session({ directory: ROOT })],
     fsState: {
-      existing: new Set([ROOT, joinPath(ROOT, ".git"), location]),
-      dirs: new Set([ROOT, location]),
+      existing: new Set([ROOT, joinPath(ROOT, ".git"), PROJECTS]),
+      dirs: new Set([ROOT, PROJECTS]),
     },
   })
 
-  const adopted = await workspaces.adopt({ name: "mi-chat", location })
+  const adopted = await workspaces.adopt({ name: "mi-chat", location: PROJECTS })
   assert.ok(adopted.ok, "expected ok, got " + JSON.stringify(adopted))
   if (!adopted.ok) return
   assert.strictEqual(adopted.value.directory, final)
   assert.ok(fsState.mkdirs.includes(final), "the final folder was not created")
+  assert.deepStrictEqual(fsState.gitInits, [final], "the final folder has no repository")
   assert.deepStrictEqual(sdkState.moved, [{ id: "s1", directory: final }])
   assert.deepStrictEqual(sdkState.gets, ["s1"], "the move was not verified")
   assert.deepStrictEqual(fsState.removed, [], "a successful move must never be rolled back")
@@ -513,6 +520,30 @@ test("adopt: a location at or inside the root is rejected before mkdir or move",
   )
 })
 
+test("adopt: a destination that is an ancestor of the root is rejected before mkdir or move", async () => {
+  // The destination wraps the root: git init there would put the whole scratch root inside a new
+  // repository, exactly what the copy variant already refuses for its source.
+  const parent = parentPath(ROOT)
+  const grandparent = parentPath(parent)
+  const parentLeaf = parent.split(/[\\/]+/).filter((part) => part !== "").pop() as string
+  const { workspaces, fsState, sdkState } = make({
+    root: ROOT,
+    rows: [session({ directory: ROOT })],
+    fsState: {
+      existing: new Set([ROOT, joinPath(ROOT, ".git"), parent, grandparent]),
+      dirs: new Set([ROOT, parent, grandparent]),
+    },
+  })
+
+  expectCode(await workspaces.adopt({ name: parentLeaf, location: grandparent }), "convert.sameFolder")
+  assert.deepStrictEqual(sdkState.moved, [], "the session was moved")
+  assert.deepStrictEqual(
+    fsState.mkdirs.filter((path) => path !== ROOT),
+    [],
+    "a folder was made",
+  )
+})
+
 test("adopt: a location that does not exist is path.missing and moves nothing", async () => {
   const location = joinPath(BASE, "Nope")
   const { workspaces, fsState, sdkState } = make({
@@ -538,139 +569,153 @@ test("adopt: a location that is a file is path.notDirectory", async () => {
   assert.deepStrictEqual(sdkState.moved, [])
 })
 
-test("adopt: an existing final folder is reused without mkdirs", async () => {
-  const location = joinPath(BASE, "Projects")
-  const final = joinPath(location, "mi-chat")
+test("adopt: an existing empty final folder is reused without mkdirs, and gits it", async () => {
+  const final = joinPath(PROJECTS, "mi-chat")
   const { workspaces, fsState, sdkState } = make({
     root: ROOT,
     rows: [session({ directory: ROOT })],
     fsState: {
-      existing: new Set([ROOT, joinPath(ROOT, ".git"), location, final]),
-      dirs: new Set([ROOT, location, final]),
+      existing: new Set([ROOT, joinPath(ROOT, ".git"), PROJECTS, final]),
+      dirs: new Set([ROOT, PROJECTS, final]),
     },
   })
 
-  const adopted = await workspaces.adopt({ name: "mi-chat", location })
+  const adopted = await workspaces.adopt({ name: "mi-chat", location: PROJECTS })
   assert.ok(adopted.ok, "expected ok, got " + JSON.stringify(adopted))
   assert.strictEqual(fsState.mkdirs.includes(final), false, "an existing folder was created again")
+  assert.deepStrictEqual(fsState.gitInits, [final])
   assert.deepStrictEqual(sdkState.moved, [{ id: "s1", directory: final }])
 })
 
-test("adopt: a failed move never deletes a reused folder", async () => {
-  const location = joinPath(BASE, "Projects")
-  const final = joinPath(location, "mi-chat")
+test("adopt: an existing non-empty final folder is target.exists and moves nothing", async () => {
+  const final = joinPath(PROJECTS, "mi-chat")
+  const { workspaces, fsState, sdkState } = make({
+    root: ROOT,
+    rows: [session({ directory: ROOT })],
+    fsState: {
+      existing: new Set([ROOT, joinPath(ROOT, ".git"), PROJECTS, final]),
+      dirs: new Set([ROOT, PROJECTS, final]),
+      nonEmpty: new Set([final]),
+    },
+  })
+
+  expectCode(await workspaces.adopt({ name: "mi-chat", location: PROJECTS }), "target.exists")
+  assert.deepStrictEqual(sdkState.moved, [])
+  assert.deepStrictEqual(fsState.gitInits, [])
+  assert.deepStrictEqual(fsState.removed, [])
+})
+
+test("adopt: a destination already inside a Git work tree is not given a nested repository", async () => {
+  const final = joinPath(PROJECTS, "mi-chat")
   const { workspaces, fsState } = make({
     root: ROOT,
     rows: [session({ directory: ROOT })],
     fsState: {
-      existing: new Set([ROOT, joinPath(ROOT, ".git"), location, final]),
-      dirs: new Set([ROOT, location, final]),
+      existing: new Set([ROOT, joinPath(ROOT, ".git"), PROJECTS, joinPath(PROJECTS, ".git")]),
+      dirs: new Set([ROOT, PROJECTS]),
+    },
+  })
+
+  const adopted = await workspaces.adopt({ name: "mi-chat", location: PROJECTS })
+  assert.ok(adopted.ok, "expected ok, got " + JSON.stringify(adopted))
+  assert.deepStrictEqual(fsState.gitInits, [], "a nested repository was initialized")
+  assert.ok(fsState.dirs.has(final), "the final folder was not created")
+})
+
+test("adopt: a failed git init rolls back only a folder it created", async () => {
+  const final = joinPath(PROJECTS, "nueva")
+  const { workspaces, fsState } = make({
+    root: ROOT,
+    rows: [session({ directory: ROOT })],
+    fsState: {
+      existing: new Set([ROOT, joinPath(ROOT, ".git"), PROJECTS]),
+      dirs: new Set([ROOT, PROJECTS]),
+      gitInitOk: false,
+    },
+  })
+
+  expectCode(await workspaces.adopt({ name: "nueva", location: PROJECTS }), "git.failed")
+  assert.deepStrictEqual(fsState.removed, [final])
+})
+
+test("adopt: a failed git init keeps a reused folder", async () => {
+  const final = joinPath(PROJECTS, "mi-chat")
+  const { workspaces, fsState } = make({
+    root: ROOT,
+    rows: [session({ directory: ROOT })],
+    fsState: {
+      existing: new Set([ROOT, joinPath(ROOT, ".git"), PROJECTS, final]),
+      dirs: new Set([ROOT, PROJECTS, final]),
+      gitInitOk: false,
+    },
+  })
+
+  expectCode(await workspaces.adopt({ name: "mi-chat", location: PROJECTS }), "git.failed")
+  assert.deepStrictEqual(fsState.removed, [], "a reused folder was deleted")
+})
+
+test("adopt: a failed move never deletes a reused folder", async () => {
+  const final = joinPath(PROJECTS, "mi-chat")
+  const { workspaces, fsState } = make({
+    root: ROOT,
+    rows: [session({ directory: ROOT })],
+    fsState: {
+      existing: new Set([ROOT, joinPath(ROOT, ".git"), PROJECTS, final]),
+      dirs: new Set([ROOT, PROJECTS, final]),
     },
     sdk: { moveCode: "session.move.failed" },
   })
 
-  expectCode(await workspaces.adopt({ name: "mi-chat", location }), "move.failed")
+  expectCode(await workspaces.adopt({ name: "mi-chat", location: PROJECTS }), "move.failed")
   assert.strictEqual(fsState.mkdirs.includes(final), false)
   assert.deepStrictEqual(fsState.removed, [], "a reused folder was deleted")
   assert.strictEqual(fsState.existing.has(final), true)
 })
 
-test("adopt: a failed move rolls back only a folder it created", async () => {
-  const location = joinPath(BASE, "Projects")
-  const final = joinPath(location, "nueva")
+test("adopt: a failed move keeps a folder it created too", async () => {
+  const final = joinPath(PROJECTS, "nueva")
   const { workspaces, fsState } = make({
     root: ROOT,
     rows: [session({ directory: ROOT })],
     fsState: {
-      existing: new Set([ROOT, joinPath(ROOT, ".git"), location]),
-      dirs: new Set([ROOT, location]),
+      existing: new Set([ROOT, joinPath(ROOT, ".git"), PROJECTS]),
+      dirs: new Set([ROOT, PROJECTS]),
     },
     sdk: { moveCode: "session.move.failed" },
   })
 
-  expectCode(await workspaces.adopt({ name: "nueva", location }), "move.failed")
-  assert.deepStrictEqual(fsState.removed, [final])
-  assert.strictEqual(fsState.existing.has(final), false)
+  expectCode(await workspaces.adopt({ name: "nueva", location: PROJECTS }), "move.failed")
+  // Same rule as the copy variant: after the move request nothing is removed.
+  assert.deepStrictEqual(fsState.removed, [])
+  assert.strictEqual(fsState.existing.has(final), true)
 })
 
 test("adopt: an invalid name with a location is rejected before the disk", async () => {
-  const location = joinPath(BASE, "Projects")
   const { workspaces, fsState, sdkState } = make({
     root: ROOT,
     rows: [session({ directory: ROOT })],
     fsState: {
-      existing: new Set([ROOT, joinPath(ROOT, ".git"), location]),
-      dirs: new Set([ROOT, location]),
+      existing: new Set([ROOT, joinPath(ROOT, ".git"), PROJECTS]),
+      dirs: new Set([ROOT, PROJECTS]),
     },
   })
 
-  expectCode(await workspaces.adopt({ name: "a:b", location }), "name.illegalChars")
-  expectCode(await workspaces.adopt({ location }), "name.empty")
+  expectCode(await workspaces.adopt({ name: "a:b", location: PROJECTS }), "name.illegalChars")
+  // Same order as the copy variant: an invalid name wins over an invalid location.
+  expectCode(await workspaces.adopt({ name: "a:b", location: "relative" }), "name.illegalChars")
+  expectCode(await workspaces.adopt({ name: "CON", location: PROJECTS }), "name.reservedWord")
+  expectCode(await workspaces.adopt({ name: "", location: PROJECTS }), "name.empty")
   assert.deepStrictEqual(sdkState.moved, [])
   assert.deepStrictEqual(fsState.mkdirs.filter((path) => path !== ROOT), [])
 })
 
-test("adopt: a session at the root moves into a fresh dated folder", async () => {
-  const { workspaces, fsState, sdkState, draft } = make({
-    root: ROOT,
-    rows: [session({ id: "s1", directory: ROOT, title: "Hola mundo" })],
-    fsState: rootState(),
-  })
-  const expected = joinPath(ROOT, workspaceName(STAMP, "Hola mundo"))
-
-  const adopted = await workspaces.adopt()
-  assert.ok(adopted.ok, "expected ok, got " + JSON.stringify(adopted))
-  if (!adopted.ok) return
-  assert.strictEqual(adopted.value.directory, expected)
-  assert.ok(fsState.dirs.has(expected), "the folder was not created")
-  assert.deepStrictEqual(sdkState.moved, [{ id: "s1", directory: expected }])
-  assert.deepStrictEqual(sdkState.gets, ["s1"], "the move was not verified")
-  assert.deepStrictEqual(fsState.removed, [], "a successful move must never be rolled back")
-  assert.deepStrictEqual(draft.opened, [], "adopt opens no draft")
-})
-
-test("adopt: an explicit free name is validated and used as is", async () => {
-  const { workspaces, sdkState } = make({
-    root: ROOT,
-    rows: [session({ directory: ROOT, title: "Chat" })],
-    fsState: rootState(),
-  })
-
-  const adopted = await workspaces.adopt("mi-chat")
-  assert.ok(adopted.ok, "expected ok, got " + JSON.stringify(adopted))
-  if (!adopted.ok) return
-  assert.strictEqual(adopted.value.directory, joinPath(ROOT, "mi-chat"))
-  assert.deepStrictEqual(sdkState.moved, [{ id: "s1", directory: joinPath(ROOT, "mi-chat") }])
-})
-
-test("adopt: an explicit name that is already used is name.exists and touches nothing", async () => {
-  const taken = joinPath(ROOT, "mi-chat")
-  const { workspaces, sdkState, fsState } = make({
-    root: ROOT,
-    rows: [session({ directory: ROOT })],
-    fsState: { existing: new Set([ROOT, joinPath(ROOT, ".git"), taken]) },
-  })
-
-  expectCode(await workspaces.adopt("mi-chat"), "name.exists")
-  assert.deepStrictEqual(sdkState.moved, [])
-  assert.deepStrictEqual(fsState.removed, [])
-})
-
-test("adopt: an invalid explicit name is rejected with the path helper code", async () => {
-  const { workspaces, sdkState } = make({
-    root: ROOT,
-    rows: [session({ directory: ROOT })],
-    fsState: rootState(),
-  })
-
-  expectCode(await workspaces.adopt("a:b"), "name.illegalChars")
-  expectCode(await workspaces.adopt("CON"), "name.reservedWord")
-  assert.deepStrictEqual(sdkState.moved, [])
-})
-
 test("adopt: a session outside the root (or in a subfolder) is adopted.nothing", async () => {
-  const outside = make({ root: ROOT, rows: [session({ directory: "C:\\Other\\chat" })], fsState: rootState() })
-  expectCode(await outside.workspaces.adopt(), "adopted.nothing")
+  const outside = make({
+    root: ROOT,
+    rows: [session({ directory: "C:\\Other\\chat" })],
+    fsState: rootState(),
+  })
+  expectCode(await outside.workspaces.adopt({ name: "x", location: PROJECTS }), "adopted.nothing")
   assert.deepStrictEqual(outside.fsState.mkdirs.filter((p) => p !== ROOT), [], "nothing was created")
   assert.deepStrictEqual(outside.sdkState.moved, [])
 
@@ -679,13 +724,13 @@ test("adopt: a session outside the root (or in a subfolder) is adopted.nothing",
     rows: [session({ directory: joinPath(ROOT, "2026-12-08-chat") })],
     fsState: rootState(),
   })
-  expectCode(await nested.workspaces.adopt(), "adopted.nothing")
+  expectCode(await nested.workspaces.adopt({ name: "x", location: PROJECTS }), "adopted.nothing")
   assert.deepStrictEqual(nested.sdkState.moved, [])
 })
 
 test("adopt: without a current session there is nothing to adopt", async () => {
   const { workspaces, fsState } = make({ root: ROOT, fsState: rootState() })
-  expectCode(await workspaces.adopt(), "adopted.nothing")
+  expectCode(await workspaces.adopt({ name: "x", location: PROJECTS }), "adopted.nothing")
   assert.deepStrictEqual(fsState.mkdirs, [], "the disk was touched for a missing session")
 })
 
@@ -696,46 +741,60 @@ test("adopt: a busy session is session.busy and no folder is made", async () => 
     fsState: rootState(),
   })
 
-  expectCode(await workspaces.adopt(), "session.busy")
+  expectCode(await workspaces.adopt({ name: "x", location: PROJECTS }), "session.busy")
   assert.deepStrictEqual(fsState.mkdirs, [])
   assert.deepStrictEqual(sdkState.moved, [])
 })
 
-test("adopt: a failed move rolls the new folder back", async () => {
-  const expected = joinPath(ROOT, workspaceName(STAMP, "Chat"))
-  const { workspaces, fsState } = make({
+test("adopt: a failed move keeps the folder, and a retry is target.exists", async () => {
+  const final = joinPath(PROJECTS, "chat")
+  const { workspaces, fsState, sdkState } = make({
     root: ROOT,
     rows: [session({ directory: ROOT, title: "Chat" })],
-    fsState: rootState(),
+    fsState: {
+      existing: new Set([ROOT, joinPath(ROOT, ".git"), PROJECTS]),
+      dirs: new Set([ROOT, PROJECTS]),
+    },
     sdk: { moveCode: "session.move.failed" },
   })
 
-  expectCode(await workspaces.adopt(), "move.failed")
-  assert.deepStrictEqual(fsState.removed, [expected], "the folder of a failed move was kept")
-  assert.strictEqual(fsState.existing.has(expected), false)
+  expectCode(await workspaces.adopt({ name: "chat", location: PROJECTS }), "move.failed")
+  // The server may already point at the folder even when the answer is lost: nothing is removed.
+  assert.deepStrictEqual(fsState.removed, [], "the folder of a failed move was deleted")
+  assert.strictEqual(fsState.existing.has(final), true)
+
+  // A retry under the same name is refused with its own message instead of silently reusing it.
+  expectCode(await workspaces.adopt({ name: "chat", location: PROJECTS }), "target.exists")
+  assert.deepStrictEqual(sdkState.moved, [], "the retry moved the session again")
 })
 
 test("adopt: a move the server reports as a missing session keeps Rune's code", async () => {
   const { workspaces, fsState } = make({
     root: ROOT,
     rows: [session({ directory: ROOT })],
-    fsState: rootState(),
+    fsState: {
+      existing: new Set([ROOT, joinPath(ROOT, ".git"), PROJECTS]),
+      dirs: new Set([ROOT, PROJECTS]),
+    },
     sdk: { moveCode: "session.notFound" },
   })
 
-  expectCode(await workspaces.adopt(), "session.notFound")
-  assert.strictEqual(fsState.removed.length, 1, "the folder of a failed move was kept")
+  expectCode(await workspaces.adopt({ name: "x", location: PROJECTS }), "session.notFound")
+  assert.strictEqual(fsState.removed.length, 0, "the folder of a failed move was deleted")
 })
 
 test("adopt: a move whose verification disagrees never deletes the folder", async () => {
   const { workspaces, fsState } = make({
     root: ROOT,
     rows: [session({ directory: ROOT })],
-    fsState: rootState(),
+    fsState: {
+      existing: new Set([ROOT, joinPath(ROOT, ".git"), PROJECTS]),
+      dirs: new Set([ROOT, PROJECTS]),
+    },
     sdk: { reported: ROOT },
   })
 
-  expectCode(await workspaces.adopt(), "move.failed")
+  expectCode(await workspaces.adopt({ name: "x", location: PROJECTS }), "move.failed")
   assert.deepStrictEqual(fsState.removed, [], "the folder was removed after a successful move")
 })
 
@@ -743,17 +802,23 @@ test("adopt: a verification that cannot be read never deletes the folder either"
   const { workspaces, fsState, sdkState } = make({
     root: ROOT,
     rows: [session({ directory: ROOT })],
-    fsState: rootState(),
+    fsState: {
+      existing: new Set([ROOT, joinPath(ROOT, ".git"), PROJECTS]),
+      dirs: new Set([ROOT, PROJECTS]),
+    },
     sdk: { getFails: true },
   })
 
-  expectCode(await workspaces.adopt(), "move.failed")
+  expectCode(await workspaces.adopt({ name: "x", location: PROJECTS }), "move.failed")
   assert.deepStrictEqual(fsState.removed, [])
   assert.deepStrictEqual(sdkState.moved.length, 1, "the move was sent")
 })
 
-test("adopt: without a client port it fails closed and rolls back", async () => {
-  const { fs, state } = makeFs(rootState())
+test("adopt: without a client port it fails closed and keeps the folder", async () => {
+  const { fs, state } = makeFs({
+    existing: new Set([ROOT, joinPath(ROOT, ".git"), PROJECTS]),
+    dirs: new Set([ROOT, PROJECTS]),
+  })
   const workspaces = createWorkspaces({
     fs,
     settings: makeSettings(ROOT).port,
@@ -762,6 +827,6 @@ test("adopt: without a client port it fails closed and rolls back", async () => 
     now: () => STAMP,
   })
 
-  expectCode(await workspaces.adopt(), "move.failed")
-  assert.strictEqual(state.removed.length, 1)
+  expectCode(await workspaces.adopt({ name: "x", location: PROJECTS }), "move.failed")
+  assert.strictEqual(state.removed.length, 0)
 })

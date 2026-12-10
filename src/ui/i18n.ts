@@ -16,11 +16,9 @@ export const en = {
   "command.project.title": "Start New Project",
   "command.project.description": "Create a project folder anywhere and open a new chat inside.",
   "command.convert.title": "Convert to Project",
-  "command.convert.description": "Copy this scratch chat into a project folder of its own.",
+  "command.convert.description": "Copy or move this conversation into a project folder of its own.",
   "command.settings.title": "Scratch Chat Settings",
   "command.settings.description": "The root folder, the defaults and the shortcut.",
-  "command.adopt.title": "Convert to project…",
-  "command.adopt.description": "Move this root conversation into a project folder of its own under Scratch Chats.",
 
   "surface.newSession": "New scratch chat",
   "surface.newProject": "New project",
@@ -46,12 +44,6 @@ export const en = {
   "dialog.convert.confirm": "Convert",
   "dialog.convert.cancel": "Cancel",
 
-  "dialog.adopt.title": "Convert to project…",
-  "dialog.adopt.name": "Project name",
-  "dialog.adopt.folder": "Folder",
-  "dialog.adopt.location": "Location",
-  "dialog.adopt.confirm": "Convert",
-
   "settings.title": "Scratch Chats",
   "settings.description": "Where conversations live, and the shortcut.",
   "settings.root": "Root folder",
@@ -68,10 +60,8 @@ export const en = {
   "home.rootPending": "The root folder is created on first use.",
 
   "session.convert": "Convert to Project…",
-  "session.adopt": "Convert to project…",
 
   "pill.convert": "Convert",
-  "pill.adopt": "Convert to project…",
 
   "slot.panel.title": "Scratch Chats",
   "slot.panel.empty": "No scratch chats yet.",
@@ -118,7 +108,7 @@ export const en = {
   "error.session.busy": "The conversation is working. Try again when it finishes.",
   "error.session.duplicate": "That session already exists.",
   "error.copy.failed": "The folder could not be copied.",
-  "error.copy.partial": "The folder was copied, but the rest of the conversion failed.",
+  "error.copy.partial": "The folder could not be copied completely.",
   "error.move.failed": "The conversation could not be moved. Its files are where they were.",
   "error.move.directoryMissing": "The destination folder is missing.",
   "error.adopted.nothing": "This conversation is already in its own folder.",
@@ -169,11 +159,9 @@ export const es: Catalog = {
   "command.project.title": "Nuevo proyecto",
   "command.project.description": "Crea una carpeta de proyecto donde quieras y abre un chat nuevo dentro.",
   "command.convert.title": "Convertir en proyecto",
-  "command.convert.description": "Copia este chat de pruebas a una carpeta de proyecto propia.",
+  "command.convert.description": "Copia o mueve esta conversación a una carpeta de proyecto propia.",
   "command.settings.title": "Ajustes de Scratch Chat",
   "command.settings.description": "La carpeta raíz, los valores por defecto y el atajo.",
-  "command.adopt.title": "Convertir en proyecto…",
-  "command.adopt.description": "Mueve esta conversación de la raíz a una carpeta de proyecto propia dentro de Scratch Chats.",
 
   "surface.newSession": "Nuevo chat scratch",
   "surface.newProject": "Nuevo proyecto",
@@ -199,12 +187,6 @@ export const es: Catalog = {
   "dialog.convert.confirm": "Convertir",
   "dialog.convert.cancel": "Cancelar",
 
-  "dialog.adopt.title": "Convertir en proyecto…",
-  "dialog.adopt.name": "Nombre del proyecto",
-  "dialog.adopt.folder": "Carpeta",
-  "dialog.adopt.location": "Ubicación",
-  "dialog.adopt.confirm": "Convertir",
-
   "settings.title": "Scratch Chats",
   "settings.description": "Dónde viven las conversaciones y el atajo.",
   "settings.root": "Carpeta raíz",
@@ -221,10 +203,8 @@ export const es: Catalog = {
   "home.rootPending": "La carpeta raíz se crea al primer uso.",
 
   "session.convert": "Convertir en proyecto…",
-  "session.adopt": "Convertir en proyecto…",
 
   "pill.convert": "Convertir",
-  "pill.adopt": "Convertir en proyecto…",
 
   "slot.panel.title": "Scratch Chats",
   "slot.panel.empty": "Todavía no hay chats de pruebas.",
@@ -271,7 +251,7 @@ export const es: Catalog = {
   "error.session.busy": "La conversación está trabajando. Inténtalo cuando termine.",
   "error.session.duplicate": "Esa sesión ya existe.",
   "error.copy.failed": "No se pudo copiar la carpeta.",
-  "error.copy.partial": "La carpeta se copió, pero el resto de la conversión falló.",
+  "error.copy.partial": "La carpeta no se pudo copiar por completo.",
   "error.move.failed": "No se pudo mover la conversación. Sus archivos siguen donde estaban.",
   "error.move.directoryMissing": "Falta la carpeta de destino.",
   "error.adopted.nothing": "Esta conversación ya está en su propia carpeta.",

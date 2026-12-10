@@ -11,6 +11,7 @@ const METHODS = {
   localAppData: { output: Schema.String },
   exists: { input: Schema.Struct({ path: Schema.String }), output: Schema.Boolean },
   isDirectory: { input: Schema.Struct({ path: Schema.String }), output: Schema.Boolean },
+  isEmpty: { input: Schema.Struct({ path: Schema.String }), output: Schema.Boolean },
   mkdirs: { input: Schema.Struct({ path: Schema.String }), output: Schema.Boolean },
   copyTree: { input: Schema.Struct({ from: Schema.String, to: Schema.String }), output: Schema.Boolean },
   removeTree: { input: Schema.Struct({ path: Schema.String }), output: Schema.Boolean },

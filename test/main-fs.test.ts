@@ -4,7 +4,7 @@ import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { after, before, test } from "node:test"
-import { copyTree, exists, isDirectory, localAppData, mkdirs, removeTree } from "../src/main/fs.ts"
+import { copyTree, exists, isEmpty, isDirectory, localAppData, mkdirs, removeTree } from "../src/main/fs.ts"
 import { gitArgs, gitInit } from "../src/main/git.ts"
 
 // Every test works inside one private temp folder, removed when the file finishes.
@@ -68,6 +68,18 @@ test("exists and isDirectory: missing, file and folder", async () => {
   assert.strictEqual(await exists(dir), true)
 })
 
+test("isEmpty: only an existing empty directory", async () => {
+  const empty = at("empty-dir")
+  await mkdirs(empty)
+  assert.strictEqual(await isEmpty(empty), true)
+  await fs.writeFile(path.join(empty, "file.txt"), "x")
+  assert.strictEqual(await isEmpty(empty), false)
+  assert.strictEqual(await isEmpty(at("missing")), false)
+  const file = at("empty-check.txt")
+  await fs.writeFile(file, "x")
+  assert.strictEqual(await isEmpty(file), false)
+})
+
 test("copyTree: copies a nested tree without overwriting a destination", async () => {
   const from = at("copy-from")
   const to = at("copy-to")
@@ -87,6 +99,20 @@ test("copyTree: copies a nested tree without overwriting a destination", async (
   assert.strictEqual(await fs.readFile(path.join(to, "top.txt"), "utf8"), "top")
 
   await assert.rejects(copyTree(at("copy-missing"), to), /source is not a directory/)
+})
+
+test("copyTree: an existing empty destination is reused, existing files are never replaced", async () => {
+  const from = at("copy-from-empty")
+  const to = at("copy-to-empty")
+  await fs.mkdir(from, { recursive: true })
+  await fs.writeFile(path.join(from, "new.txt"), "new")
+  await mkdirs(to)
+
+  assert.strictEqual(await copyTree(from, to), true)
+  assert.strictEqual(await fs.readFile(path.join(to, "new.txt"), "utf8"), "new")
+
+  // A destination with entries is refused.
+  await assert.rejects(copyTree(from, to), /already exists/)
 })
 
 test("removeTree: deletes a tree, ignores a missing path and the drive root", async () => {

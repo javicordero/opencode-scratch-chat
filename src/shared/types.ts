@@ -18,6 +18,7 @@ export interface ScratchFsPort {
   localAppData(): Promise<string>
   exists(path: string): Promise<boolean>
   isDirectory(path: string): Promise<boolean>
+  isEmpty(path: string): Promise<boolean>
   mkdirs(path: string): Promise<boolean>
   copyTree(from: string, to: string): Promise<boolean>
   removeTree(path: string): Promise<boolean>

@@ -17,7 +17,7 @@ import { fail, ok, type Result } from "../shared/result.ts"
  * Which dialog a form belongs to. Both share the two fields today; the kind keeps their defaults
  * and their copy apart.
  */
-export type DialogKind = "project" | "convert" | "adopt"
+export type DialogKind = "project" | "convert"
 
 /** A field of the form, named so an error can be attached to it. */
 export type DialogField = "name" | "location"
@@ -160,35 +160,6 @@ export function projectDialogSeed(
   const target: string = joinPath(location, name)
   if (samePath(base, target) || isInsideRoot(base, target)) return { location: "", root: base }
   return { location, root: base }
-}
-
-/**
- * Splits a picked folder into its parent and its leaf, so a picker that answers with the final
- * folder can fill both fields: `location` is the parent and `name` the leaf. Both separators are
- * accepted on every platform (a Windows path in a test runs anywhere). A path that is only a root
- * (a drive, a UNC share) or ends in a separator has no leaf: its location is the path itself and
- * the name is left empty for the caller not to overwrite.
- */
-export function splitFolderPath(path: string): { location: string; name: string } {
-  const text = typeof path === "string" ? path.trim() : ""
-  if (text === "") return { location: "", name: "" }
-  const body = text.replace(/[\\/]+$/, "")
-  if (body === "") return { location: text, name: "" }
-
-  const segments = body.replace(/\\/g, "/").split("/").filter((part) => part !== "")
-  const isUnc = /^[\\/]{2}/.test(body)
-  const rootCount = /^[a-zA-Z]:$/.test(segments[0] ?? "") ? 1 : isUnc ? 2 : 0
-  if (segments.length <= rootCount) {
-    // Only the root: a drive keeps a separator so it stays an absolute location.
-    if (rootCount === 1) {
-      return { location: (segments[0] as string) + (body.indexOf("/") >= 0 ? "/" : "\\"), name: "" }
-    }
-    return { location: body, name: "" }
-  }
-
-  const name = segments[segments.length - 1] as string
-  const location = body.replace(/[\\/]+[^\\/]+$/, "")
-  return { location, name }
 }
 
 // A failed Result as the model reports it: the code and, when it had one, its detail.

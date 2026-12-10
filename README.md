@@ -24,24 +24,19 @@ to turn a conversation into a project without losing context.
 
 ## What it does
 
-- **New scratch chat.** Creates `<root>\<YYYY-MM-DD>-<slug>` (the local date and a slug of the
-  prompt, `chat` when there is none), makes sure the root and its single `.git` exist, and opens a
-  new chat in that folder. No dialog. The app shows the root as one project, **Scratch Chats**,
-  while every conversation works in its own directory.
-- **New Project.** A dialog with a name and a location: one folder under an existing parent, a
-  `git init` in it (on by default; the server's `vcs.init` is the fallback), and a new empty chat
-  opened inside.
-- **Convert to Project.** Copies the open scratch chat into a folder of its own, initialises a
-  repository there and moves the session into it. The session id and history stay; the source
-  folder is never deleted.
-- **Convert to project… (adopt).** Moves a conversation that was started at the root itself into a
-  folder of its own, keeping its id and history.
-- English and Spanish catalogs, and a strip under the window with the two session actions.
+- **New scratch chat.** Starts a conversation without an associated project.
+- **New Project.** Asks for a name and a location, creates the folder and opens a new empty chat
+  inside, ready to work.
+- **Convert to Project.** Turns the open scratch chat into a project of its own. The conversation
+  keeps its history, and nothing is deleted.
+- Available in English and Spanish. The two session actions are also in a bar under the window.
 
 Not every conversation needs to become a project: scratch chats stay as folders under the shared
 root, and a project can be started at any time. Scratch Chat is open source (MIT).
 
 ## Demo
+
+![Animated preview of Scratch Chat](docs/assets/teaser.gif)
 
 Video coming soon: `docs/assets/demo.mp4`.
 
@@ -54,8 +49,8 @@ button annotated.
 
 ![Rune sidebar in the OpenCode Rune fork](docs/assets/rune-sidebar.png)
 
-This is ONLY a proof of how it would look in the OpenCode Rune fork: the fork lets you edit the
-native UI, which goes further than a plugin. It does NOT represent the current plugin.
+(Only a preview of how it would look in the OpenCode Rune fork: the fork lets you edit the native
+UI, which goes further than a plugin. It does not represent the current plugin.)
 
 ## Actions and shortcuts
 
@@ -66,15 +61,14 @@ under the window.
 | --- | --- | --- |
 | New scratch chat | Strip under the window | `Ctrl+Alt+Shift+N` |
 | Start New Project | Strip under the window | `Ctrl+Alt+Shift+M` |
-| Convert to Project | Composer pill (inside a scratch folder) | `Ctrl+Shift+C` |
-| Convert to project… (adopt) | Composer pill (at the root) | `Ctrl+Shift+E` |
+| Convert to Project | Composer pill | `Ctrl+Shift+C` |
 | Scratch Chat Settings | Settings page | none |
 
 The composer pill is hidden while the conversation is busy. The conversation location menu adds
 **Copy path**, and the settings page carries the root folder, the Git switch and the two shortcut
 rows.
 
-All four actions have default chords, and all of them can be rebound or cleared in
+All three actions have default chords, and all of them can be rebound or cleared in
 **Settings › Shortcuts** of the host; the rows in the plugin's settings page are read-only. The host
 persists them in its own `settings.v3`, not in `opencode.json`. The defaults use `mod` (Ctrl on
 Windows) with an extra `shift`: `Ctrl+Alt` is **AltGr** on Windows, and the composer consumes the
@@ -101,6 +95,14 @@ These preferences live in the plugin's own `prefs` store, not in `opencode.json`
 - **Node.js 20 or newer** to build the bundle (CI uses Node 24).
 
 ## Install
+
+### Install with your AI agent
+
+Copy this prompt into your AI agent:
+
+```text
+Install the Scratch Chat plugin for OpenCode Desktop: add "opencode-scratch-chat" to the plugins array in my global opencode.json (~/.config/opencode/opencode.json) and restart OpenCode.
+```
 
 **npm:** [opencode-scratch-chat](https://www.npmjs.com/package/opencode-scratch-chat) 1.0.0 is
 published on npm:

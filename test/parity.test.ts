@@ -23,14 +23,11 @@ const PARITY_KEYS: readonly string[] = [
   "command.new.title",
   "command.project.title",
   "command.convert.title",
-  "command.adopt.title",
   "command.settings.title",
   "dialog.project.title",
   "dialog.convert.title",
   "session.convert",
-  "session.adopt",
   "pill.convert",
-  "pill.adopt",
   "settings.shortcut",
   "settings.convertShortcut",
   "settings.shortcut.unbound",
@@ -39,18 +36,17 @@ const PARITY_KEYS: readonly string[] = [
 /** Commands that must have no default chord, as in Rune. */
 const UNBOUND_COMMANDS: readonly string[] = ["settings"]
 
-test("KEYBINDS carries the four chords, distinct, and leaves the rest unbound", () => {
+test("KEYBINDS carries the three chords, distinct, and leaves the rest unbound", () => {
   const expected: ReadonlyArray<readonly [string, string]> = [
     ["newChat", "mod+alt+shift+n"],
     ["newProject", "mod+alt+shift+m"],
     ["convert", "mod+shift+c"],
-    ["adopt", "mod+shift+e"],
   ]
   for (const [name, chord] of expected) {
     assert.equal(binds[name], chord, "KEYBINDS." + name + " must be " + chord)
   }
   const chords = expected.map(([, chord]) => chord)
-  assert.equal(new Set(chords).size, chords.length, "the four chords must be distinct")
+  assert.equal(new Set(chords).size, chords.length, "the chords must be distinct")
   for (const name of UNBOUND_COMMANDS) {
     assert.equal(binds[name], undefined, "KEYBINDS." + name + " must have no chord")
   }
@@ -91,17 +87,12 @@ test("the two folder-exists errors are distinct and not the generic path one", (
 test("the English copy matches Rune's sentences", () => {
   assert.equal(en["command.new.title"], "New scratch chat")
   assert.equal(en["command.convert.title"], "Convert to Project")
-  assert.equal(en["command.adopt.title"], "Convert to project\u2026")
   assert.equal(en["command.settings.title"], "Scratch Chat Settings")
 })
 
-test("the root-conversation action is called Convert to project, not Adopt", () => {
-  assert.equal(en["command.adopt.title"], "Convert to project\u2026")
-  assert.equal(es["command.adopt.title"], "Convertir en proyecto\u2026")
-  assert.equal(en["pill.adopt"], "Convert to project\u2026")
-  assert.equal(es["pill.adopt"], "Convertir en proyecto\u2026")
-  assert.equal(en["session.adopt"], "Convert to project\u2026")
-  assert.equal(es["session.adopt"], "Convertir en proyecto\u2026")
+test("no visible message reintroduces Adopt", () => {
+  // The internal keys stay (toast.adopted, error.adopted.nothing); only their values are checked,
+  // so a new visible "Adopt" string in either locale fails here.
   for (const [locale, catalog] of locales) {
     for (const [key, value] of Object.entries(catalog)) {
       assert.doesNotMatch(value, /adopt/i, locale + '["' + key + '"] still says "' + value + '"')

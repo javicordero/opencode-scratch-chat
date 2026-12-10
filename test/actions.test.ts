@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { canAdopt, canConvert, suggestedName } from "../src/shared/actions.ts"
+import { canConvert, suggestedName } from "../src/shared/actions.ts"
 import type { SessionView } from "../src/shared/types.ts"
 
 // Ported from Rune actions.test.js: the palette predicates are pure, so no host is involved.
@@ -23,25 +23,17 @@ const AT_ROOT: SessionView = session({ id: "s1", directory: ROOT })
 const IN_FOLDER: SessionView = session({ id: "s2", directory: ROOT + "\\2026-12-08-chat" })
 const OUTSIDE: SessionView = session({ id: "s3", directory: "C:\\Other\\chat" })
 
-test("canAdopt: only a conversation at the root, not busy", () => {
-  assert.strictEqual(canAdopt(AT_ROOT, ROOT), true)
-  assert.strictEqual(canAdopt(session({ directory: ROOT, busy: true }), ROOT), false)
-  assert.strictEqual(canAdopt(IN_FOLDER, ROOT), false)
-  assert.strictEqual(canAdopt(OUTSIDE, ROOT), false)
-  assert.strictEqual(canAdopt(null, ROOT), false)
-  assert.strictEqual(canAdopt(AT_ROOT, ""), false)
-})
-
-test("canConvert: only a conversation folder strictly inside the root, not busy", () => {
+test("canConvert: the root conversation and any chat folder under the root, not busy", () => {
+  assert.strictEqual(canConvert(AT_ROOT, ROOT), true)
   assert.strictEqual(canConvert(IN_FOLDER, ROOT), true)
-  assert.strictEqual(canConvert(AT_ROOT, ROOT), false)
   assert.strictEqual(canConvert(OUTSIDE, ROOT), false)
   assert.strictEqual(
     canConvert(session({ directory: IN_FOLDER.directory, busy: true }), ROOT),
     false,
   )
+  assert.strictEqual(canConvert(session({ directory: ROOT, busy: true }), ROOT), false)
   assert.strictEqual(canConvert(null, ROOT), false)
-  assert.strictEqual(canConvert(IN_FOLDER, ""), false)
+  assert.strictEqual(canConvert(AT_ROOT, ""), false)
 })
 
 test("suggestedName: the title as a slug, else the folder's own leaf", () => {

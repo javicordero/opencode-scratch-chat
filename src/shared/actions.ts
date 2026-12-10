@@ -1,7 +1,7 @@
 import { isInsideRoot, samePath, slugify } from "../shared/paths.ts"
 import type { SessionView } from "../shared/types.ts"
 
-// Which conversation actions the palette offers right now: pure predicates over the routed
+// Which conversation action the palette offers right now: a pure predicate over the routed
 // session and the root. The UI supplies the services; this stays host-free.
 
 function rootText(root: string | null | undefined): string {
@@ -15,20 +15,9 @@ function directoryOf(session: SessionView | null | undefined): string | null {
   return directory
 }
 
-// Adopt moves a conversation that lives at the root itself into a fresh subfolder of it.
-export function canAdopt(
-  session: SessionView | null | undefined,
-  root: string | null | undefined,
-): boolean {
-  if (!session || typeof session !== "object" || session.busy === true) return false
-  const directory: string | null = directoryOf(session)
-  if (!directory) return false
-  const base: string = rootText(root)
-  return base !== "" && samePath(base, directory)
-}
-
-// Convert copies a conversation folder inside the root (never the root itself, which is Adopt's
-// case) into a project of its own, and only while it is not working.
+// Convert gathers a conversation into a project of its own: the root conversation is moved out
+// (there is nothing to copy it over), and a chat folder inside the root is copied so it keeps its
+// scratch history. Both are the same user-facing action and share one dialog.
 export function canConvert(
   session: SessionView | null | undefined,
   root: string | null | undefined,
@@ -37,7 +26,8 @@ export function canConvert(
   const directory: string | null = directoryOf(session)
   if (!directory) return false
   const base: string = rootText(root)
-  return base !== "" && isInsideRoot(base, directory)
+  if (base === "") return false
+  return samePath(base, directory) || isInsideRoot(base, directory)
 }
 
 // What the convert dialog suggests as the new folder's name: the conversation's title as a slug,

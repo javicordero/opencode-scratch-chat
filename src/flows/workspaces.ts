@@ -7,6 +7,7 @@ import {
   workspaceName,
 } from "../shared/paths.ts"
 import { fail, ok, type Result } from "../shared/result.ts"
+import { ensureRepository, inspectDestination, overlapsRoot } from "./destination.ts"
 import type {
   ClientPorts,
   DraftPort,
@@ -53,7 +54,7 @@ export interface RootInfo {
 export interface Workspaces {
   ensureRoot(): Promise<Result<RootInfo>>
   newScratchChat(input: { prompt?: string }): Promise<Result<{ directory: string }>>
-  adopt(input?: string | { name?: string; location?: string }): Promise<Result<{ directory: string }>>
+  adopt(input: { name: string; location: string }): Promise<Result<{ directory: string }>>
   open(directory: string, prompt?: string): void
   list(): WorkspaceRow[]
 }
@@ -240,14 +241,14 @@ export function createWorkspaces(deps: WorkspacesDeps): Workspaces {
     return ok({ directory })
   }
 
-  // Moves the current session, when it lives exactly at the root, into a folder of its own. Rune's
-  // adopt: no copy, no draft. With a location the caller chose the final folder (or its parent and
-  // name); an existing folder is reused untouched, and only a folder this call created is rolled
-  // back after a failed move. That located path is what the UI presents as "Convert to project", so
-  // it must leave the root (checked below). Without a location it keeps Rune's organizational
-  // behavior: a fresh subfolder of the root, not offered as a project conversion.
+  // Moves the current session, when it lives exactly at the root, into the project folder the
+  // caller chose. This is Convert's move variant (the copy variant is convert.ts): no copy, no
+  // draft. The final folder is <location>/<name>; an existing empty folder is reused untouched, a
+  // non-empty one is refused, and the folder gets a repository unless it already belongs to one
+  // (the policy shared with the copy variant, see destination.ts). A failure before the move rolls
+  // back only a folder this call created; a failed move removes nothing.
   async function adopt(
-    input?: string | { name?: string; location?: string },
+    input: { name: string; location: string },
   ): Promise<Result<{ directory: string }>> {
     const session: SessionView | undefined = sessions.current()
     if (!session || typeof session !== "object") return fail("adopted.nothing")
@@ -258,68 +259,54 @@ export function createWorkspaces(deps: WorkspacesDeps): Workspaces {
     if (!ensured.ok) return carry(ensured)
     const root: string = ensured.value.root
 
-    // Only a session sitting at the root itself is adopted; anything else is convert's job.
+    // Only a session sitting at the root itself is moved; anything else is the copy variant's job.
     if (typeof session.directory !== "string" || !samePath(root, session.directory)) {
       return fail("adopted.nothing", session.directory)
     }
 
-    const hasLocation: boolean =
-      typeof input === "object" && input !== null && typeof input.location === "string"
-    const name: string | undefined =
-      typeof input === "string"
-        ? input
-        : input && typeof input.name === "string"
-          ? input.name
-          : undefined
+    // Same order as the copy variant (convert.ts): the name first, then the location.
+    const valid = validateName(input ? input.name : "")
+    if (!valid.ok) return carry(valid)
+    const location = validateDirectory(input ? input.location : "")
+    if (!location.ok) return carry(location)
 
-    let directory: string
-    // Whether this call made the folder: only then may a failed move remove it.
+    if (!(await safeExists(location.value))) return fail("path.missing", location.value)
+    if (!(await safeIsDirectory(location.value))) return fail("path.notDirectory", location.value)
+
+    const directory: string = joinPath(location.value, valid.value)
+    // This path is what the UI offers as "Convert to project": a folder at or under the scratch
+    // root still belongs to the root's project (one .git at the root), and an ancestor would wrap
+    // it in a new repository, so the move would create no project of its own. Rejected before
+    // making the folder or asking the server to move the session.
+    if (overlapsRoot(root, directory)) return fail("convert.sameFolder", directory)
+
+    // Whether this call made the folder: only then may a failed step remove it.
     let created = false
-    if (hasLocation && typeof input === "object" && input !== null) {
-      const location = validateDirectory(input.location)
-      if (!location.ok) return carry(location)
-      const valid = validateName(name)
-      if (!valid.ok) return carry(valid)
-
-      if (!(await safeExists(location.value))) return fail("path.missing", location.value)
-      if (!(await safeIsDirectory(location.value))) return fail("path.notDirectory", location.value)
-
-      directory = joinPath(location.value, valid.value)
-      // This path is what the UI offers as "Convert to project": a folder at or under the
-      // scratch root still belongs to the root's project (one .git at the root), so the move
-      // would create no project and the pill would stay. Reject before making the folder or
-      // asking the server to move the session.
-      if (samePath(root, directory) || isInsideRoot(root, directory)) {
-        return fail("convert.sameFolder", directory)
-      }
-      if (await safeExists(directory)) {
-        // The user chose a folder that is already there: reuse it, never create or delete it.
-        if (!(await safeIsDirectory(directory))) return fail("path.notDirectory", directory)
-      } else {
+    try {
+      const destination = await inspectDestination(fs, directory)
+      if (!destination.ok) return carry(destination)
+      if (!destination.value.exists) {
         if (!(await safeMkdirs(directory))) return fail("path.notWritable", directory)
         created = true
       }
-    } else if (typeof name === "string") {
-      const valid = validateName(name)
-      if (!valid.ok) return carry(valid)
-      directory = joinPath(root, valid.value)
-      // validateName already rejects separators; this keeps a name a direct child of the root.
-      if (!isInsideRoot(root, directory) || samePath(root, directory)) {
-        return fail("name.illegalChars", name)
+    } catch {
+      return fail("path.notWritable", directory)
+    }
+
+    try {
+      const repository = await ensureRepository(fs, directory)
+      if (!repository.ok) {
+        if (created) await safeRemove(directory)
+        return carry(repository)
       }
-      if (await safeExists(directory)) return fail("name.exists", directory)
-      if (!(await safeMkdirs(directory))) return fail("path.notWritable", directory)
-      created = true
-    } else {
-      const picked = await pickDirectory(root, typeof session.title === "string" ? session.title : "")
-      if (!picked.ok) return carry(picked)
-      directory = picked.value
-      if (!(await safeMkdirs(directory))) return fail("path.notWritable", directory)
-      created = true
+    } catch {
+      if (created) await safeRemove(directory)
+      return fail("git.failed", directory)
     }
 
     // A 204 from session.move is the last moment a rollback is safe: the session may already point
-    // at the folder even when the answer is lost, so a failed move is the only case that removes it.
+    // at the folder even when the answer is lost, so a failed move removes nothing (the same rule
+    // as the copy variant). The folder is left for the user to retry under another name or remove.
     let moved: Result<null>
     try {
       moved = clients
@@ -329,7 +316,6 @@ export function createWorkspaces(deps: WorkspacesDeps): Workspaces {
       moved = fail("move.failed", error instanceof Error ? error.message : String(error))
     }
     if (!moved.ok) {
-      if (created) await safeRemove(directory)
       const code: string =
         moved.code === "session.notFound" || moved.code === "session.busy" ? moved.code : "move.failed"
       const detail: string = moved.detail === undefined ? directory : moved.detail

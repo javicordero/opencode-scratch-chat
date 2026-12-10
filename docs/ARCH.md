@@ -18,8 +18,9 @@ A GUI plugin that turns "start a scratch conversation" into one click:
    conversation folder underneath resolves to the same server project.
 2. Each conversation gets its own subfolder of that root, so the agent's working directory is
    private to that conversation.
-3. Two more flows: *Convert to Project* (copy a scratch chat into a folder of its own, `git init`,
-   move the session) and *New project* (a folder anywhere, `git init`, a chat inside).
+3. Two more flows: *Convert to Project* (one entry for both origins: a scratch chat is copied
+   into a folder of its own, the root conversation is moved out; then `git init` when needed and
+   the session moves) and *New project* (a folder anywhere, `git init`, a chat inside).
 
 Non-goals: a second sidebar, HTML injection into the host's own chrome, a fork of OpenCode, global
 config changes, background polling, an own database, and any security boundary between chats.
@@ -129,12 +130,21 @@ Realisation choices in `src/main/` **[in repo]**, tested in `test/main-fs.test.t
 - `localAppData()` reads `LOCALAPPDATA`, falls back to `<home>\AppData\Local` on Windows, and throws
   elsewhere rather than guessing a directory.
 - `mkdirs` is `fs.mkdir(recursive: true)` plus a check that the result is a directory.
-- `copyTree` is `fs.cp` with `recursive: true, force: false, errorOnExist: true`: a destination that
-  exists — or appears between the check and the copy — fails instead of merging, so *Convert* can
-  never write over files the user already has. No `robocopy`, no shell.
+- `copyTree` is `fs.cp` with `recursive: true, force: false`: a missing destination is created, an
+  existing one is reused only when it is an empty directory, and nothing already there is
+  overwritten, so *Convert* can never write over files the user already has. No `robocopy`, no
+  shell.
 - `removeTree` accepts a missing path as success and refuses a filesystem root.
 - `gitInit` spawns `git init` with a separate argv, `shell: false` and the directory as `cwd`, so a
   path with spaces arrives intact. Re-running it on a repository is success (`git init` exits 0).
+  *Convert* initializes a repository only when the destination is not already inside a Git work
+  tree (an ancestor `.git`, a file for linked worktrees), so no nested repository is made.
+- Rollback in *Convert* (both variants): a reused folder is never removed. Before
+  `session.move`, a failed `git init` removes only a folder the flow created, and a failed copy
+  leaves what it wrote (it cannot tell its partial copy from a folder that appeared meanwhile).
+  Once `session.move` was asked, nothing is removed: the session may already point at the folder
+  even when the answer is lost. A retry with the same name is refused by `target.exists` with its
+  own message.
 - Every path must be absolute; a relative one throws (`requireAbsolute`), because the plugin never
   wants a path resolved against an unexpected cwd.
 
@@ -165,10 +175,10 @@ export const stores = { prefs: Store.global(SettingsSchema, initial) }
 | --- | --- |
 | Command `new` (`mod+shift+n`) | New scratch chat in a folder of its own. |
 | Command `project` (`mod+alt+n`) | Opens the *Start New Project* dialog. |
-| Command `convert` (`mod+shift+c`) | Opens *Convert to Project* for the routed session; blocked with a reason when it does not apply. |
+| Command `convert` (`mod+shift+c`) | Opens *Convert to Project* for the routed session, at the root or inside it; blocked with a reason when it does not apply. |
 | Command `settings` (`mod+alt+comma`) | `ctx.layout.settings("settings")`. |
-| Slot `session.header` | A compact icon button for *Convert to Project* while the routed session is inside the root and idle. |
-| Slot `session.location.menu` | *Copy path* and *Convert to Project* rows for the conversation's directory. |
+| Composer pill | *Convert* for the routed session while it is at the root or inside it and idle. |
+| Slot `session.location.menu` | *Copy path* for the conversation's directory. |
 | Slot `window.bottom` | A strip shown only when the root check fails, with the reason (code and path) and a button to the settings page. |
 | `SettingsPage` id `settings` | Root folder, show-actions switch, default project folder, shortcuts. |
 | Dialogs | The host's own dialog and fields, driven by `ui/dialog-model.ts` (pure form state and validation). |

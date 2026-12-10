@@ -1,8 +1,7 @@
 import type { Context, SetupContext } from "@opencode/plugin/gui"
 import { createSignal, Show, type JSX, type Setter } from "solid-js"
-import type { createConvert } from "../flows/convert.ts"
+import type { createConversion } from "../flows/conversion.ts"
 import type { createProjects } from "../flows/projects.ts"
-import type { createWorkspaces } from "../flows/workspaces.ts"
 import { suggestedName } from "../shared/actions.ts"
 import type { SettingsPort, SessionsPort } from "../shared/types.ts"
 import {
@@ -12,7 +11,6 @@ import {
   initialForm,
   previewPath,
   projectDialogSeed,
-  splitFolderPath,
   validateForm,
   type DialogField,
   type DialogForm,
@@ -22,7 +20,7 @@ import { CLASSES } from "./styles.ts"
 // The two project dialogs, opened over the app: Start New Project and Convert to Project. Each is
 // one `ctx.dialogs.open` render of the host's own dialog and fields, with the form state and the
 // pure validation in ./dialog-model.ts. Nothing here touches the disk before the pure checks pass:
-// `projects.checkTarget`/`projects.create` and `convert.plan`/`convert.run` do the rest.
+// `projects.checkTarget`/`projects.create` and `conversion.run` do the rest.
 //
 // No subtitle: the fields and the primary button say what happens, and a line that restates them is
 // one more thing to read (Rune's dialogs, docs/PARITY.md). The copy is Rune's, key for key.
@@ -40,20 +38,14 @@ export interface ProjectDialogDeps {
 }
 
 /**
- * What the convert dialog calls. `settings` is optional so a caller without the port still
- * compiles: with it, the dialog opens on the saved location, as Rune did.
+ * What the one Convert dialog calls: the facade that dispatches on the origin, and the session
+ * whose folder the dialog shows. `settings` is optional so a caller without the port still
+ * compiles: with it, the dialog opens on the saved location instead of the root.
  */
 export interface ConvertDialogDeps {
-  convert: ReturnType<typeof createConvert>
+  conversion: ReturnType<typeof createConversion>
   sessions: SessionsPort
   settings?: SettingsPort
-}
-
-/** What the adopt dialog calls. */
-export interface AdoptDialogDeps {
-  workspaces: ReturnType<typeof createWorkspaces>
-  sessions: SessionsPort
-  settings: SettingsPort
 }
 
 /** Start New Project: a name, a parent folder, and the folder is created with a repository. */
@@ -214,7 +206,10 @@ export function openProjectDialog(ctx: DialogContext, deps: ProjectDialogDeps): 
   void fillDefaultLocation(deps.projects, () => form(), setForm)
 }
 
-/** Convert to Project: copy this scratch chat into a folder of its own and move the session. */
+/**
+ * Convert to Project: one dialog for both origins. The facade decides whether the conversation
+ * is copied (a chat folder) or moved (the root conversation); the fields are the same either way.
+ */
 export function openConvertDialog(ctx: DialogContext, deps: ConvertDialogDeps): void {
   const session = deps.sessions.current()
   if (!session) return
@@ -266,20 +261,19 @@ export function openConvertDialog(ctx: DialogContext, deps: ConvertDialogDeps): 
     setCode(null)
     setBusy(true)
     try {
-      const planned = await deps.convert.plan(sessionId, valid.value)
-      if (!planned.ok) {
-        setCode(planned.code)
-        return
-      }
-      // `run` re-reads the session and compares its folder, so a false success never closes this
-      // dialog: a move that did not land comes back as `move.failed` and stays on screen.
-      const moved = await deps.convert.run(planned.value)
-      if (!moved.ok) {
-        setCode(moved.code)
+      // Both variants verify the server's answer before reporting success, so a false success
+      // never closes this dialog: a move that did not land comes back as move.failed.
+      const converted = await deps.conversion.run(sessionId, valid.value)
+      if (!converted.ok) {
+        setCode(converted.code)
         return
       }
       dialog.close()
-      ctx.toast.show({ title: ctx.t("toast.converted", { name: valid.value.name }), variant: "success" })
+      if (converted.value.variant === "move") {
+        ctx.toast.show({ title: ctx.t("toast.adopted"), description: converted.value.directory })
+      } else {
+        ctx.toast.show({ title: ctx.t("toast.converted", { name: valid.value.name }), variant: "success" })
+      }
     } catch (cause) {
       setCode(failureCode(cause))
     } finally {
@@ -351,154 +345,6 @@ export function openConvertDialog(ctx: DialogContext, deps: ConvertDialogDeps): 
             <span>{previewPath(form())}</span>
           </Field>
         </Show>
-        <Show when={failure()}>
-          {(failed) => (
-            <span class={CLASSES.error} role="alert">
-              {errorText(ctx, failed())}
-            </span>
-          )}
-        </Show>
-      </div>
-    </ctx.ui.Dialog>
-  ))
-}
-
-/**
- * Convert to project: move the current root conversation into a folder of its own. The folder
- * picker answers with the final folder, so it is split into the parent and the name: the preview
- * then rebuilds exactly what was chosen. The flow validates and moves; this dialog only collects
- * the two fields.
- */
-export function openAdoptDialog(ctx: DialogContext, deps: AdoptDialogDeps): void {
-  const session = deps.sessions.current()
-  if (!session) return
-
-  const name = suggestedName(session, session.directory)
-  // The saved parent wins only when it can hold a project: a path at or under the scratch root
-  // is dropped (the root's parent is proposed instead), so the dialog never opens on the move
-  // that creates nothing.
-  const seed = projectSeed(deps.settings, name)
-
-  const [form, setForm] = createSignal<DialogForm>(
-    initialForm("adopt", { name, location: seed.location, root: seed.root }),
-  )
-  const [code, setCode] = createSignal<string | null>(null)
-  const [busy, setBusy] = createSignal(false)
-
-  const edit = (field: DialogField) => (value: string) => {
-    setForm((current) => applyField(current, field, value))
-    setCode(null)
-  }
-  const nameCode = () => fieldError(form(), "name", code())
-  const locationCode = () => fieldError(form(), "location", code())
-  const failure = () => {
-    const current = code()
-    return current !== null && errorField(current) === null ? current : null
-  }
-  const ready = () => !busy() && validateForm(form()).ok
-
-  async function browse(): Promise<void> {
-    const desktop = ctx.desktop
-    if (!desktop || busy()) return
-    try {
-      const [picked] = await desktop.pick({ directory: true, title: ctx.t("dialog.adopt.folder") })
-      if (typeof picked !== "string" || picked === "") return
-      // The picker answers with the final folder: split it so the name preloads and the preview
-      // rebuilds exactly the folder that was chosen.
-      const split = splitFolderPath(picked)
-      setForm((current) => {
-        const located = applyField(current, "location", split.location)
-        return split.name === "" ? located : applyField(located, "name", split.name)
-      })
-      setCode(null)
-    } catch {
-      // A picker that cannot open leaves the typed folder alone.
-    }
-  }
-
-  async function submit(): Promise<void> {
-    if (busy()) return
-    const valid = validateForm(form())
-    if (!valid.ok) {
-      setCode(valid.code)
-      return
-    }
-    setCode(null)
-    setBusy(true)
-    try {
-      const adopted = await deps.workspaces.adopt(valid.value)
-      if (!adopted.ok) {
-        setCode(adopted.code)
-        return
-      }
-      dialog.close()
-      ctx.toast.show({ title: ctx.t("toast.adopted"), description: adopted.value.directory })
-    } catch (cause) {
-      setCode(failureCode(cause))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const dialog = ctx.dialogs.open((dialogHandle) => (
-    <ctx.ui.Dialog
-      title={ctx.t("dialog.adopt.title")}
-      footer={
-        <div class={CLASSES.actions}>
-          <ctx.ui.Button variant="neutral" disabled={busy()} onClick={() => dialogHandle.close()}>
-            {ctx.t("common.cancel")}
-          </ctx.ui.Button>
-          <ctx.ui.Button
-            variant="contrast"
-            busy={busy()}
-            disabled={!ready()}
-            onClick={() => void submit()}
-          >
-            {busy() ? ctx.t("common.working") : ctx.t("dialog.adopt.confirm")}
-          </ctx.ui.Button>
-        </div>
-      }
-    >
-      <div class={CLASSES.dialog + " sc-anim-in"}>
-        <Field ctx={ctx} label={ctx.t("dialog.adopt.name")} error={nameCode()}>
-          <ctx.ui.TextInput
-            class={CLASSES.inputFull}
-            label={ctx.t("dialog.adopt.name")}
-            size="large"
-            autofocus
-            value={form().name}
-            invalid={nameCode() !== null}
-            disabled={busy()}
-            onInput={edit("name")}
-            onSubmit={() => void submit()}
-          />
-        </Field>
-        <Field ctx={ctx} label={ctx.t("dialog.adopt.folder")} error={locationCode()}>
-          <div class={CLASSES.row + " " + CLASSES.rowWrap}>
-            <ctx.ui.TextInput
-              class={CLASSES.input}
-              label={ctx.t("dialog.adopt.folder")}
-              size="large"
-              value={form().location}
-              invalid={locationCode() !== null}
-              disabled={busy()}
-              onInput={edit("location")}
-              onSubmit={() => void submit()}
-            />
-            <ctx.ui.Button
-              size="small"
-              variant="neutral"
-              icon="folder"
-              disabled={busy() || !ctx.desktop}
-              onClick={() => void browse()}
-            >
-              {ctx.t("dialog.project.browse")}
-            </ctx.ui.Button>
-          </div>
-        </Field>
-        <Field ctx={ctx} label={ctx.t("dialog.adopt.location")} muted>
-          <span>{previewPath(form())}</span>
-        </Field>
         <Show when={failure()}>
           {(failed) => (
             <span class={CLASSES.error} role="alert">

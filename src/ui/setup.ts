@@ -1,5 +1,5 @@
 import { SettingsPage, Style, type SetupContext } from "@opencode/plugin/gui"
-import type { createConvert } from "../flows/convert.ts"
+import type { createConversion } from "../flows/conversion.ts"
 import type { createProjects } from "../flows/projects.ts"
 import type { createWorkspaces } from "../flows/workspaces.ts"
 import type { Bridge } from "../host/bridge.ts"
@@ -24,7 +24,7 @@ export function registerUi<D>(
     bridge: Bridge
     workspaces: ReturnType<typeof createWorkspaces>
     projects: ReturnType<typeof createProjects>
-    convert: ReturnType<typeof createConvert>
+    conversion: ReturnType<typeof createConversion>
   },
 ): void {
   ctx.add(Style, styles)
@@ -32,22 +32,16 @@ export function registerUi<D>(
   registerCommands(ctx, {
     workspaces: deps.workspaces,
     projects: deps.projects,
-    convert: deps.convert,
+    conversion: deps.conversion,
     settings: deps.settings,
     bridge: deps.bridge,
   })
   registerComposerPill(ctx, {
-    convert: deps.convert,
-    workspaces: deps.workspaces,
+    conversion: deps.conversion,
     settings: deps.settings,
     bridge: deps.bridge,
   })
-  registerSlots(ctx, {
-    workspaces: deps.workspaces,
-    convert: deps.convert,
-    settings: deps.settings,
-    sessions: deps.bridge.sessions,
-  })
+  registerSlots(ctx)
   registerWindowBottom(ctx, {
     settings: deps.settings,
     workspaces: deps.workspaces,
