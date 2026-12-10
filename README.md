@@ -7,12 +7,6 @@ and turns it into one when it earns it.
 
 Source code and issues: [javicordero/opencode-scratch-chat](https://github.com/javicordero/opencode-scratch-chat) · npm: [opencode-scratch-chat](https://www.npmjs.com/package/opencode-scratch-chat).
 
-> **Status: implemented and published on npm, not yet run in the app.** The entry, the flows, the
-> host adapters and the UI are in the tree, and the build and the unit suite are green. What is and
-> is not verified is in [`STATUS.md`](STATUS.md), with the run record in
-> [`docs/ROADMAP.md` §Verification](docs/ROADMAP.md#verification) and the manual script in
-> [`docs/VALIDATION.md`](docs/VALIDATION.md).
-
 ## Why Scratch Chat
 
 OpenCode is built around projects, and by default it wants one before the agent can start a
@@ -37,8 +31,6 @@ root, and a project can be started at any time. Scratch Chat is open source (MIT
 ## Demo
 
 ![Animated preview of Scratch Chat](docs/assets/teaser.gif)
-
-Video coming soon: `docs/assets/demo.mp4`.
 
 ![Current Scratch Chat UI: New scratch chat, New project and Convert to project](docs/assets/ui-overview.png)
 

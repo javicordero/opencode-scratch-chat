@@ -7,12 +7,6 @@ propio y la convierte en uno cuando lo merece.
 
 Código y problemas: [javicordero/opencode-scratch-chat](https://github.com/javicordero/opencode-scratch-chat) · npm: [opencode-scratch-chat](https://www.npmjs.com/package/opencode-scratch-chat).
 
-> **Estado: implementado y publicado en npm, aún sin ejecutar en la app.** La entrada, los flujos,
-> los adaptadores del host y la interfaz están en el árbol, y la compilación y la suite unitaria
-> pasan. Lo que está y no está verificado está en [`STATUS.md`](STATUS.md), con el registro de
-> ejecución en [`docs/ROADMAP.md` §Verification](docs/ROADMAP.md#verification) y el guion manual en
-> [`docs/VALIDATION.md`](docs/VALIDATION.md).
-
 ## Por qué Scratch Chat
 
 OpenCode está pensado alrededor de proyectos y, por defecto, exige uno para que el agente empiece
@@ -39,8 +33,6 @@ Chat es código abierto (MIT).
 ## Demo
 
 ![Vista previa animada de Scratch Chat](docs/assets/teaser.gif)
-
-Vídeo próximamente: `docs/assets/demo.mp4`.
 
 ![Interfaz actual de Scratch Chat: Nuevo chat scratch, Nuevo proyecto y Convertir en proyecto](docs/assets/ui-overview.png)
 
