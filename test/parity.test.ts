@@ -38,9 +38,9 @@ const UNBOUND_COMMANDS: readonly string[] = ["settings"]
 
 test("KEYBINDS carries the three chords, distinct, and leaves the rest unbound", () => {
   const expected: ReadonlyArray<readonly [string, string]> = [
-    ["newChat", "mod+shift+n"],
-    ["newProject", "mod+shift+m"],
-    ["convert", "mod+shift+e"],
+    ["newChat", "mod+alt+shift+n"],
+    ["newProject", "mod+alt+shift+m"],
+    ["convert", "mod+shift+c"],
   ]
   for (const [name, chord] of expected) {
     assert.equal(binds[name], chord, "KEYBINDS." + name + " must be " + chord)

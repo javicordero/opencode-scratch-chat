@@ -36,31 +36,24 @@ export type KeybindString = Key | `${Modifier}+${Key}` | `${Modifier}+${Modifier
  * The default keybinds of the plugin's commands, by the name each `Command` takes its `bind` from,
  * at Rune's parity.
  *
- * Why `mod+shift` and never `alt`: `mod` is Cmd on macOS and Ctrl elsewhere, so the same chord
- * stays reachable on every OS. On Windows and Linux `ctrl+alt` is AltGr on European layouts: the
- * compositor swallows it before the letter arrives, so AltGr+letter types a character instead of
- * firing the bind. On macOS `option+shift+letter` can produce a dead key for the same reason.
- * `shift` keeps each chord out of the plain `mod+letter` space.
+ * These are Rune's chords, restored by product decision: the previous `mod+shift+n/m/e` defaults
+ * collided with OpenCode's own shortcuts. The trade-off is documented rather than hidden. On
+ * Windows and Linux `ctrl+alt` is AltGr on European layouts: the compositor can swallow the chord
+ * before the letter arrives, so AltGr+letter types a character instead of firing the bind. On macOS
+ * `option+shift+letter` can produce a dead key for the same reason. `mod+shift+c` (Convert) is also
+ * "Inspect element" in DevTools and copy in some terminals. `i`, `j` and `u` stay out of the
+ * defaults: `mod+shift+i`/`j` open DevTools and `mod+shift+u` is IBus on Linux.
  *
- * `c`, `i`, `j` and `u` are avoided as final keys: `mod+shift+c` copies in terminals and is
- * "Inspect element" in DevTools, `mod+shift+i` and `mod+shift+j` open DevTools, and
- * `mod+shift+u` is IBus on Linux.
- *
- * None of them collides with the host: `packages/app/src` binds no chord with these modifier sets
- * for n, m or e. It takes `mod+alt` for b, l, o, g, `[`, `]`, `.` and w
- * (`new-session/workspace/selector.tsx:89`, `new-session/commands.tsx:46`,
- * `new-session/view.tsx:214`, `session/commands/use-session-commands.tsx:756`, `:764`, `:772`,
- * `shell/commands/command.test.ts:95`, `shell/titlebar/titlebar.tsx:593`), and `mod+shift` for a,
- * b, d, f, k, l, o, p, r, s, t, w, x, comma, `[` and `]`. Every value here is redefinable: the user
- * changes or clears any of them in Settings > Shortcuts, and `ctx.keybinds.keybind` shows the result.
+ * Every value here is redefinable: the user changes or clears any of them in Settings > Shortcuts,
+ * and `ctx.keybinds.keybind` shows the result, so an AltGr collision has a way out.
  */
 export const KEYBINDS = {
   /** Opens a new scratch conversation in its own folder under the scratch root. */
-  newChat: "mod+shift+n",
+  newChat: "mod+alt+shift+n",
   /** Starts a project folder anywhere and opens a new chat inside it. */
-  newProject: "mod+shift+m",
+  newProject: "mod+alt+shift+m",
   /** Converts the current conversation into a project folder of its own. */
-  convert: "mod+shift+e",
+  convert: "mod+shift+c",
 } as const satisfies Readonly<
   Record<"newChat" | "newProject" | "convert", KeybindString>
 >

@@ -2,6 +2,17 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/);
 
+## [Unreleased]
+
+### Changed
+
+- Default shortcuts restored to Rune's chords: `Mod+Alt+Shift+N` for a new scratch chat,
+  `Mod+Alt+Shift+M` for Start New Project and `Mod+Shift+C` for Convert to Project. The
+  platform-neutral `Mod+Shift+N/M/E` defaults collided with OpenCode's own shortcuts. On
+  Windows/Linux `Ctrl+Alt` is AltGr on many layouts, so those chords can be swallowed or type a
+  character there, and `Option+Shift` can be a dead key on macOS; the risk is accepted and they
+  stay rebindable in **Settings › Shortcuts**.
+
 ## [1.2.0] - 2026-12-10
 
 Scratch Chat runs on Windows, macOS and Linux: portable paths, an OS-specific data folder, a more

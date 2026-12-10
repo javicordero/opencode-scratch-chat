@@ -24,11 +24,11 @@ Scratch Chat for OpenCode Desktop V2, release 1.1.0 (2026-12-10). Windows, macOS
 
 Ported: exact English and Spanish copy, no subtitles, no "draft/borrador"; icons `prompt`,
 `grid-plus`, `comment`, `folder-add-left`; shortcuts `mod+alt+shift+n` / `mod+alt+shift+m` /
-`mod+shift+c` / `mod+shift+e` (new, project, convert, adopt), none for settings — `ctrl+alt`
-is AltGr on Windows and the composer eats the letter; rebindable in **Settings › Shortcuts**
-(`settings.v3`); two titlebar items; conditional composer pill (convert inside the root, adopt at the
-root, hidden with busy, and for adopt when `showActions` is off); adopt with rollback before the
-move; a new-session toast; the settings page; the group rename. Adapted: validation is pure
+`mod+shift+c` (new, project, convert), none for settings, restored to Rune's chords because the
+`mod+shift` defaults collided with OpenCode's own shortcuts — `ctrl+alt` is AltGr on Windows, so
+that risk is accepted and documented; rebindable in **Settings › Shortcuts**
+(`settings.v3`); two titlebar items; conditional composer pill (convert inside the root and at the
+root, hidden with busy); a new-session toast; the settings page; the group rename. Adapted: validation is pure
 on change and asks the disk on submit (no live debounce).
 
 ## Not verified in the real app

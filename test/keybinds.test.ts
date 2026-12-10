@@ -1,8 +1,10 @@
 // The keybind table is plain data, so it is checked without a host: every value must be one
 // lowercase chord in the grammar `parseStroke` accepts, every chord must go through `mod` (never
-// ctrl/meta/alt, which mean different keys per OS and collide with AltGr and DevTools), no two
-// commands may share a chord once `mod` is expanded to ctrl and meta, and none may take a chord the
-// OS, the terminal or the app already reserves.
+// ctrl or meta, which mean different keys per OS), no two commands may share a chord once `mod` is
+// expanded to ctrl and meta, and none may take a chord the OS, the terminal or the app already
+// reserves. `alt` is allowed by product decision (Rune's restored defaults): on Windows/Linux
+// `ctrl+alt` is AltGr, so an AltGr chord can be swallowed on European layouts, and on macOS
+// `option+shift` can be a dead key; both are documented in `src/ui/keybinds.ts` and rebindable.
 
 import assert from "node:assert/strict"
 import { test } from "node:test"
@@ -86,11 +88,11 @@ test("every keybind is one lowercase chord in the host grammar", () => {
   }
 })
 
-test("every keybind uses mod and never ctrl, meta or alt", () => {
+test("every keybind uses mod and never ctrl or meta", () => {
   for (const [name, chord] of entries) {
     const { modifiers } = parseChord(name, chord)
     assert.ok(modifiers.includes("mod"), name + " must use mod: " + chord)
-    for (const forbidden of ["ctrl", "meta", "alt"]) {
+    for (const forbidden of ["ctrl", "meta"]) {
       assert.ok(!modifiers.includes(forbidden), name + " must not use " + forbidden + ": " + chord)
     }
   }
@@ -107,9 +109,11 @@ test("expanded per OS, no two commands share a chord", () => {
   }
 })
 
-// Chords the app, the terminal or the OS keeps: copy and DevTools (c, i, j), IBus (u), and any
-// chord with alt (AltGr on Windows/Linux, dead keys on macOS).
-const DENYLIST: readonly string[] = ["mod+shift+c", "mod+shift+i", "mod+shift+j", "mod+shift+u"]
+// Chords the app, the terminal or the OS keeps: DevTools (i, j) and IBus on Linux (u).
+// `mod+shift+c` (Convert) and the `alt` chords are no longer denied: they are Rune's restored
+// defaults, accepted as a product decision despite AltGr on Windows/Linux and dead keys on macOS
+// (see the header of this file and `src/ui/keybinds.ts`).
+const DENYLIST: readonly string[] = ["mod+shift+i", "mod+shift+j", "mod+shift+u"]
 
 test("no command takes a reserved chord", () => {
   const reserved: Set<string> = new Set()
@@ -117,8 +121,6 @@ test("no command takes a reserved chord", () => {
     for (const variant of variants(chord)) reserved.add(variant)
   }
   for (const [name, chord] of entries) {
-    const { modifiers } = parseChord(name, chord)
-    assert.ok(!modifiers.includes("alt"), name + " must not use alt: " + chord)
     for (const variant of variants(chord)) {
       assert.ok(!reserved.has(variant), name + " takes a reserved chord: " + variant)
     }

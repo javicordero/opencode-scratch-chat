@@ -320,30 +320,32 @@ a failure reads as a parity bug with a file to open, not as a surprise.
 | Step | Expected |
 |---|---|
 | Look at the titlebar | Two pills: **New scratch chat** (icon `prompt`) and **New project** (icon `grid-plus`) |
-| Hover each pill | Tooltip shows the **effective** chord: `Ctrl+Shift+N` and `Ctrl+Shift+M` |
+| Hover each pill | Tooltip shows the **effective** chord: `Ctrl+Alt+Shift+N` and `Ctrl+Alt+Shift+M` |
 | Click each pill | Same action as its palette command: a scratch chat opens, or the project dialog opens |
 
 Facts: `src/ui/titlebar.tsx` registers both pills, and each tooltip is `ctx.keybinds.keybind("<plugin>.<command>")`
 joined with `+` (`titlebar.shortcut` is the bare `{{keys}}`), which is why a rebind shows up without reloading.
-The chords come from `src/ui/keybinds.ts`: `newChat` = `mod+shift+n`, `newProject` = `mod+shift+m`,
-`convert` = `mod+shift+e`; settings has no default bind. A pill whose
+The chords come from `src/ui/keybinds.ts`: `newChat` = `mod+alt+shift+n`, `newProject` =
+`mod+alt+shift+m`, `convert` = `mod+shift+c`; settings has no default bind. A pill whose
 command has no keys shows no tooltip rather than an empty pair.
 
 #### Default shortcuts and rebinding
 
 | Step | Expected |
 |---|---|
-| `Ctrl+Shift+N` with a scratch chat focused | A new scratch chat opens in its own folder |
-| `Ctrl+Shift+E` on a scratch chat or on the root conversation | The Convert dialog opens |
-| `Ctrl+Shift+M` | The New project dialog opens |
-| Settings › Shortcuts, rebind New scratch chat to `Ctrl+Shift+Y` | The new chord creates a scratch chat, `Ctrl+Shift+N` no longer does, and the pill tooltip shows `Ctrl+Shift+Y` at once |
+| `Ctrl+Alt+Shift+N` with a scratch chat focused | A new scratch chat opens in its own folder |
+| `Ctrl+Shift+C` on a scratch chat or on the root conversation | The Convert dialog opens |
+| `Ctrl+Alt+Shift+M` | The New project dialog opens |
+| Settings › Shortcuts, rebind New scratch chat to `Ctrl+Shift+Y` | The new chord creates a scratch chat, `Ctrl+Alt+Shift+N` no longer does, and the pill tooltip shows `Ctrl+Shift+Y` at once |
 | Restart the app | The custom chord survives, and the tooltip and shortcut chip still show it |
 | Unbind the shortcut | No chord triggers it; the pill tooltip shows no keys, and the settings page reads "No shortcut bound" |
 
 Rebinds belong to the host, not to the plugin: they are not in `opencode.json`. `Command.bind` is only the
 default and `ctx.keybinds.keybind()` returns the effective value, reactively (`packages/plugin/src/gui/host-apis.ts:1242-1248`).
-`mod` is Ctrl on Windows/Linux and Cmd on macOS, so Convert's `mod+shift+e` is `Ctrl+Shift+E` on
-Windows/Linux and `Cmd+Shift+E` on macOS (`src/ui/keybinds.ts`).
+`mod` is Ctrl on Windows/Linux and Cmd on macOS, so Convert's `mod+shift+c` is `Ctrl+Shift+C` on
+Windows/Linux and `Cmd+Shift+C` on macOS (`src/ui/keybinds.ts`). On Windows/Linux `Ctrl+Alt` is
+AltGr on many European layouts: if `Ctrl+Alt+Shift+N/M` types a character instead of firing, that is
+the documented AltGr trade-off, and rebinding in Settings › Shortcuts is the way out.
 
 #### Composer pill
 
@@ -389,7 +391,7 @@ so a paraphrase in the UI is a bug in the UI.
 |---|---|
 | Open it | Four rows: **Root folder**, **Initialize Git in new projects**, **New scratch chat shortcut**, **Convert to Project shortcut** |
 | Page icon | The comment icon in the settings list and on the page (`icon: "comment"`, `src/ui/settings.tsx`) |
-| Both shortcuts bound | `Ctrl+Shift+N` and `Ctrl+Shift+E` as chips, read through `ctx.keybinds.keybind()`, so they follow a change made in Settings › Shortcuts while this page stays open |
+| Both shortcuts bound | `Ctrl+Alt+Shift+N` and `Ctrl+Shift+C` as chips, read through `ctx.keybinds.keybind()`, so they follow a change made in Settings › Shortcuts while this page stays open |
 | Unbind one in Settings › Shortcuts | That row reads "No shortcut bound" (`settings.shortcut.unbound`) and shows no chip, without a reload |
 | Change the root | Saved at once and kept after a restart |
 

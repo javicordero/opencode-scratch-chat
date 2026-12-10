@@ -176,9 +176,9 @@ export const stores = { prefs: Store.global(SettingsSchema, initial) }
 
 | Surface | What it is |
 | --- | --- |
-| Command `new` (`mod+shift+n`) | New scratch chat in a folder of its own. |
-| Command `project` (`mod+shift+m`) | Opens the *Start New Project* dialog. |
-| Command `convert` (`mod+shift+e`) | Opens *Convert to Project* for the routed session, at the root or inside it; blocked with a reason when it does not apply. |
+| Command `new` (`mod+alt+shift+n`) | New scratch chat in a folder of its own. |
+| Command `project` (`mod+alt+shift+m`) | Opens the *Start New Project* dialog. |
+| Command `convert` (`mod+shift+c`) | Opens *Convert to Project* for the routed session, at the root or inside it; blocked with a reason when it does not apply. |
 | Command `settings` (no default bind) | `ctx.layout.settings("settings")`. |
 | Composer pill | *Convert* for the routed session while it is at the root or inside it and idle. |
 | Slot `session.location.menu` | *Copy path* for the conversation's directory. |
@@ -188,8 +188,10 @@ export const stores = { prefs: Store.global(SettingsSchema, initial) }
 | `icons.scratch` | One declarative SVG, registered before setup. |
 
 Keybinds are the host's `Command.bind` strings, parsed by the app's `parseStroke`; `Mod` is Ctrl on
-Windows and Linux and Cmd on macOS. The defaults avoid the host's own chords, AltGr on
-Windows/Linux and dead keys on macOS, and the user can change them in **Settings > Shortcuts**.
+Windows and Linux and Cmd on macOS. The defaults are Rune's chords, restored by product decision
+because the platform-neutral `mod+shift+n/m/e` collided with the host's own shortcuts; the cost is
+that `Ctrl+Alt` is AltGr on Windows/Linux and `Option+Shift` can be a dead key on macOS, and the user
+can change any of them in **Settings > Shortcuts**.
 The catalogs are inline (`en`, `es`), because the SDK has no locale files.
 
 ## 7. Data layout and naming
