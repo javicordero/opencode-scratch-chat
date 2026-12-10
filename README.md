@@ -7,6 +7,10 @@ and turns it into one when it earns it.
 
 Source code and issues: [javicordero/opencode-scratch-chat](https://github.com/javicordero/opencode-scratch-chat) · npm: [opencode-scratch-chat](https://www.npmjs.com/package/opencode-scratch-chat).
 
+### Related plugins
+
+- [Scratch Chat for Rune](https://github.com/javicordero/opencode-rune-scratch-chat) - the sibling plugin, for the Rune fork.
+
 ## Why Scratch Chat
 
 OpenCode is built around projects, and by default it wants one before the agent can start a
@@ -36,13 +40,6 @@ root, and a project can be started at any time. Scratch Chat is open source (MIT
 
 The current plugin UI, with **New scratch chat**, **New project** and the **Convert to project**
 button annotated.
-
-## How it would look in OpenCode Rune
-
-![Rune sidebar in the OpenCode Rune fork](docs/assets/rune-sidebar.png)
-
-(Only a preview of how it would look in the OpenCode Rune fork: the fork lets you edit the native
-UI, which goes further than a plugin. It does not represent the current plugin.)
 
 ## Actions and shortcuts
 

@@ -7,6 +7,10 @@ propio y la convierte en uno cuando lo merece.
 
 Código y problemas: [javicordero/opencode-scratch-chat](https://github.com/javicordero/opencode-scratch-chat) · npm: [opencode-scratch-chat](https://www.npmjs.com/package/opencode-scratch-chat).
 
+### Plugins relacionados
+
+- [Scratch Chat for Rune](https://github.com/javicordero/opencode-rune-scratch-chat) - el plugin hermano, para el fork Rune.
+
 ## Por qué Scratch Chat
 
 OpenCode está pensado alrededor de proyectos y, por defecto, exige uno para que el agente empiece
@@ -38,13 +42,6 @@ Chat es código abierto (MIT).
 
 La interfaz actual del plugin, con **Nuevo chat scratch**, **Nuevo proyecto** y el botón
 **Convertir en proyecto** anotados.
-
-## Cómo se vería en OpenCode Rune
-
-![Barra lateral de Rune en el fork OpenCode Rune](docs/assets/rune-sidebar.png)
-
-(Solo una vista previa de cómo se vería en el fork OpenCode Rune: el fork permite editar la UI
-nativa, que va más allá de un plugin. No representa el plugin actual.)
 
 ## Acciones y atajos
 
