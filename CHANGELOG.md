@@ -1,7 +1,46 @@
 # Changelog
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/);
-versions follow `package.json`.
+## [1.1.0] - 2026-12-10
+
+Convert is one action instead of two, and the README becomes the product page: narrative, demo,
+install prompt for an AI agent, and updated status.
+
+### Added
+
+- `src/flows/conversion.ts`: the single Convert entry. It reads the routed conversation and decides
+  the variant: a chat folder inside the scratch root is copied (keeping its scratch history) and the
+  root conversation itself is moved into its own folder. The dialog only sees this facade.
+- `src/flows/destination.ts`: the destination policy both variants share. An existing destination is
+  reused only when it is empty (a non-empty one is refused with `target.exists`), a repository is
+  created only when the destination is not already inside a Git work tree, and the rollback rules
+  are the same for copy and move.
+- `test/conversion.test.ts` and `test/destination.test.ts`, plus the extended convert, workspace,
+  fs and IPC suites.
+- README: a Demo section with the animated teaser (`docs/assets/teaser.gif`) and the UI screenshot,
+  and an "Install with your AI agent" prompt next to the npm install command, in English and
+  Spanish.
+
+### Changed
+
+- **Convert is one action.** The separate *Adopt* command, dialog, composer pill and palette entry
+  are gone: *Convert to project…* now handles both a chat folder (copy) and the root conversation
+  (move), with one dialog that asks for the same name and location in both cases.
+- Four commands instead of five, and the adopt shortcut (`mod+shift+e`) is retired; Convert keeps
+  `mod+shift+c`.
+- The Convert copy now validates its destination against the root in both directions (the root
+  itself, a folder under it or an ancestor that would wrap it) and seeds the repository only when
+  needed.
+- **README rewritten** with the product narrative (*Why Scratch Chat*, *What it does*, *How it lays
+  out your files*), the demo, the AI install prompt and the npm status; `README.es.md` mirrors it.
+- Documentation refreshed to match: `STATUS.md`, `docs/ARCH.md`, `docs/PARITY.md`,
+  `docs/LIMITATIONS.md`, `docs/ROADMAP.md`, `docs/VALIDATION.md` and `docs/PORT-NOTES.md`.
+- The partial-copy message now says the folder could not be copied completely, without implying
+  that the rest of the conversion ran.
+
+### Removed
+
+- The *Adopt into workspace…* action as a separate entry point: its behavior lives inside Convert.
 
 ## [1.0.0] - 2026-12-09
 
