@@ -2,7 +2,7 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/);
 
-## [Unreleased]
+## [1.2.1] - 2026-12-10
 
 ### Changed
 
