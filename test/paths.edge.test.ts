@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
+  createPathRules,
   isInsideRoot,
   joinPath,
   samePath,
@@ -8,12 +9,18 @@ import {
   validateDirectory,
   validateName,
   workspaceName,
+  type PathRules,
 } from "../src/shared/paths.ts"
 import type { Result } from "../src/shared/result.ts"
 
 const WIN: boolean = process.platform === "win32"
 const FOLD: boolean = WIN || process.platform === "darwin"
 const SEP: string = WIN ? "\\" : "/"
+
+// Cases that only make sense on one platform run through explicit rules (as in
+// paths.platform.test.ts) so their expectations are the same on every host.
+const WIN_RULES: PathRules = createPathRules("win32")
+const POSIX_RULES: PathRules = createPathRules("linux")
 
 function expectCode(result: Result<unknown>, expected: string): void {
   assert.ok(result, "no Result returned")
@@ -91,9 +98,13 @@ test("edge: UNC share with and without subfolder", () => {
   assert.strictEqual(isInsideRoot("\\\\server\\share\\sub", "\\\\server\\share"), false)
   assert.strictEqual(isInsideRoot("//server/share", "\\\\server\\share\\a"), true)
   assert.strictEqual(samePath("\\\\server\\share\\sub", "//server/share/sub"), true)
-  assert.strictEqual(isInsideRoot("\\\\server\\share", "\\\\server\\share\\..\\x"), WIN)
-  expectOk(validateDirectory("\\\\server\\share"))
-  expectOk(validateDirectory(WIN ? "\\/server/share/inner" : "/server/share/inner"))
+  // ".." clamps at the UNC server/share pair on Windows; POSIX only clamps at "/".
+  assert.strictEqual(WIN_RULES.isInsideRoot("\\\\server\\share", "\\\\server\\share\\..\\x"), true)
+  assert.strictEqual(POSIX_RULES.isInsideRoot("\\\\server\\share", "\\\\server\\share\\..\\x"), false)
+  expectOk(WIN_RULES.validateDirectory("\\\\server\\share"))
+  expectOk(WIN_RULES.validateDirectory("\\/server/share/inner"))
+  expectOk(POSIX_RULES.validateDirectory("/server/share/inner"))
+  expectCode(POSIX_RULES.validateDirectory("\\\\server\\share"), "path.notAbsolute")
 })
 
 // --- reserved names --------------------------------------------------------
@@ -123,12 +134,17 @@ test("edge: 64 UTF-16 units pass, 65 fail", () => {
 test("edge: control characters are rejected by names, lenient in directories", () => {
   expectCode(validateName("a\u007fb"), "name.illegalChars")
   expectCode(validateName("a\u0000b"), "name.illegalChars")
-  expectCode(validateDirectory("C:\\a\u0001b"), "path.notAbsolute")
-  expectCode(validateDirectory("C:\\a\tb"), "path.notAbsolute")
+  // Control characters are rejected before the absoluteness check on every platform.
+  expectCode(WIN_RULES.validateDirectory("C:\\a\u0001b"), "path.notAbsolute")
+  expectCode(WIN_RULES.validateDirectory("C:\\a\tb"), "path.notAbsolute")
+  expectCode(POSIX_RULES.validateDirectory("/a\u0001b"), "path.notAbsolute")
+  expectCode(POSIX_RULES.validateDirectory("/a\tb"), "path.notAbsolute")
   // Asymmetry: DEL passes validateDirectory although validateName rejects it.
-  expectOk(validateDirectory("C:\\a\u007fb"))
+  expectOk(WIN_RULES.validateDirectory("C:\\a\u007fb"))
+  expectOk(POSIX_RULES.validateDirectory("/a\u007fb"))
   // Path helpers do not sanitise: a NUL is just another segment character.
-  assert.strictEqual(isInsideRoot("C:\\Root", "C:\\Root\\a\u0000b"), true)
+  assert.strictEqual(WIN_RULES.isInsideRoot("C:\\Root", "C:\\Root\\a\u0000b"), true)
+  assert.strictEqual(POSIX_RULES.isInsideRoot("/Root", "/Root/a\u0000b"), true)
 })
 
 // --- slugify ---------------------------------------------------------------
