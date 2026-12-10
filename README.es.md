@@ -50,12 +50,10 @@ la franja bajo la ventana.
 
 | Acción | También en | Atajo |
 | --- | --- | --- |
-| Nuevo chat scratch | Franja bajo la ventana | `Mod+Shift+N` |
-| Nuevo proyecto | Franja bajo la ventana | `Mod+Shift+M` |
-| Convertir en proyecto | Píldora del compositor | `Mod+Shift+E` |
+| Nuevo chat scratch | Franja bajo la ventana | `Ctrl+Alt+Shift+N` (macOS: `Cmd+Option+Shift+N`) |
+| Nuevo proyecto | Franja bajo la ventana | `Ctrl+Alt+Shift+M` |
+| Convertir en proyecto | Píldora del compositor | `Ctrl+Shift+C` |
 | Ajustes de Scratch Chat | Página de ajustes | ninguno |
-
-`Mod` es Ctrl en Windows y Linux, y Cmd en macOS.
 
 La píldora del compositor se oculta mientras la conversación está trabajando. El menú de ubicación de
 la conversación añade **Copiar ruta**, y la página de ajustes contiene la carpeta raíz, el interruptor
@@ -63,9 +61,7 @@ de Git y las dos filas de atajos.
 
 Las tres acciones tienen atajos por defecto, y todos se pueden reasignar o borrar en
 **Ajustes › Atajos** del host; las filas de la página de ajustes del plugin son solo informativas. El
-host los guarda en su propio `settings.v3`, no en `opencode.json`. Los valores por defecto usan `mod`
-(Ctrl en Windows y Linux, Cmd en macOS) con `shift`, y ninguno escribe `ctrl+alt`: en Windows eso es
-**AltGr** y el compositor se queda con la letra antes de que el atajo la vea.
+host los guarda en su propio `settings.v3`, no en `opencode.json`.
 
 ## Ajustes
 

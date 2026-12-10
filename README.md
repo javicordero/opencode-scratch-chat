@@ -48,12 +48,10 @@ under the window.
 
 | Action | Also on | Shortcut |
 | --- | --- | --- |
-| New scratch chat | Strip under the window | `Mod+Shift+N` |
-| Start New Project | Strip under the window | `Mod+Shift+M` |
-| Convert to Project | Composer pill | `Mod+Shift+E` |
+| New scratch chat | Strip under the window | `Ctrl+Alt+Shift+N` (macOS: `Cmd+Option+Shift+N`) |
+| Start New Project | Strip under the window | `Ctrl+Alt+Shift+M` |
+| Convert to Project | Composer pill | `Ctrl+Shift+C` |
 | Scratch Chat Settings | Settings page | none |
-
-`Mod` is Ctrl on Windows and Linux, and Cmd on macOS.
 
 The composer pill is hidden while the conversation is busy. The conversation location menu adds
 **Copy path**, and the settings page carries the root folder, the Git switch and the two shortcut
@@ -61,9 +59,7 @@ rows.
 
 All three actions have default chords, and all of them can be rebound or cleared in
 **Settings › Shortcuts** of the host; the rows in the plugin's settings page are read-only. The host
-persists them in its own `settings.v3`, not in `opencode.json`. The defaults use `mod` (Ctrl on
-Windows and Linux, Cmd on macOS) with `shift`, and none of them spells out `ctrl+alt`: on Windows
-that is **AltGr**, and the composer consumes the letter before the shortcut sees it.
+persists them in its own `settings.v3`, not in `opencode.json`.
 
 ## Settings
 
