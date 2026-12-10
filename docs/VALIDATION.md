@@ -56,6 +56,10 @@ npm run typecheck # tsc --noEmit
 npm run build     # vite build
 ```
 
+`npx vite build --watch` rebuilds the bundle on every change, for the local install loop. CI runs
+`npm ci`, `npm run check` and `npm run build` on `windows-latest`, `ubuntu-latest` and
+`macos-latest` with Node 24 (`.github/workflows/ci.yml`).
+
 | Step | Success looks like | Failure means |
 |---|---|---|
 | `npm install` | `node_modules` filled; `@opencode/plugin@2.4.6` resolved | Registry or proxy problem; no plugin code involved |
@@ -140,7 +144,9 @@ Steps:
 
    `./plugins/local` is resolved from the config document's own directory, not from the CWD
    (`packages/core/src/config/plugin/source.ts:143-147`). A local directory with no `package.json` is
-   loaded as `gui-experimental.cjs` (or `.js`) at its root (docs, "Reload and updates").
+   loaded as `gui-experimental.cjs` (or `.js`) at its root (docs, "Reload and updates"). A directory
+   whose `package.json` has a `name` and an `exports` map resolves through that map instead; this
+   package exports `./gui-experimental`.
 
 5. **Launch the app from a shell that has the variable**, so the child processes inherit it:
 
@@ -288,6 +294,7 @@ Settings → search **Scratch Chats**, or the **Scratch Chat Settings** command.
 |---|---|
 | Open | Page shows Root folder (the platform default or "Not set yet"), Initialize Git in new projects, the shortcut readout |
 | Change the root to a throwaway folder, create a session, restart the app | The session lands under the new root; the setting survives the restart |
+| Fresh install, read the Git switch | On by default: new project folders get a repository until it is switched off |
 | Toggle "Initialize Git in new projects" off | New project folders get no repository; Convert still ensures one at its destination |
 | Clear the root | It reads as unset; the default root comes back on next use |
 

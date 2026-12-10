@@ -33,7 +33,7 @@ The plugin is a package whose `./gui-experimental` export is **one prebuilt Comm
 (`dist/gui-experimental.cjs`, built by `gui()` from `@opencode/plugin/gui/vite`). The app evaluates
 that file's default export in **every window** and **once in the desktop main process**, and calls
 the matching side. **[verified]** (`packages/plugin/src/gui/vite.ts`, `host.ts`; docs "One file, two
-processes").
+processes"). The main-process evaluation runs with full Node and Electron access.
 
 ```ts
 // src/gui.tsx
@@ -83,6 +83,8 @@ src/flows/         the three use cases, on the ports below
 src/host/          adapters over ctx: settings store and bridge (fs, sessions, clients, picker, toast)
 src/shared/        types, Result, pure paths, actions, Ipc contract
 src/main/          node:fs and git behind Ipc
+test/              node:test suites for the pure layers
+docs/              architecture, limitations, parity, roadmap, port notes, validation script
 ```
 
 | Layer | May import | May not import | Why it is separate |
@@ -182,13 +184,15 @@ export const stores = { prefs: Store.global(SettingsSchema, initial) }
 | Command `settings` (no default bind) | `ctx.layout.settings("settings")`. |
 | Composer pill | *Convert* for the routed session while it is at the root or inside it and idle. |
 | Slot `session.location.menu` | *Copy path* for the conversation's directory. |
-| Slot `window.bottom` | A strip shown only when the root check fails, with the reason (code and path) and a button to the settings page. |
+| Slot `window.bottom` | The strip under the window: the two session actions (*New scratch chat*, *New Project*) always; when the root check fails it adds the reason (code and path) and a button to the settings page. |
 | `SettingsPage` id `settings` | Root folder, show-actions switch, default project folder, shortcuts. |
 | Dialogs | The host's own dialog and fields, driven by `ui/dialog-model.ts` (pure form state and validation). |
 | `icons.scratch` | One declarative SVG, registered before setup. |
 
 Keybinds are the host's `Command.bind` strings, parsed by the app's `parseStroke`; `Mod` is Ctrl on
-Windows and Linux and Cmd on macOS. The defaults are Rune's chords, restored by product decision
+Windows and Linux and Cmd on macOS. So the defaults read `Ctrl+Alt+Shift+N`, `Ctrl+Alt+Shift+M` and
+`Ctrl+Shift+C` on Windows/Linux, and `Cmd+Option+Shift+N`, `Cmd+Option+Shift+M` and `Cmd+Shift+C` on
+macOS. The defaults are Rune's chords, restored by product decision
 because the platform-neutral `mod+shift+n/m/e` collided with the host's own shortcuts; the cost is
 that `Ctrl+Alt` is AltGr on Windows/Linux and `Option+Shift` can be a dead key on macOS, and the user
 can change any of them in **Settings > Shortcuts**.

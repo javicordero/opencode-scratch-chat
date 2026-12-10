@@ -7,9 +7,9 @@ observed in a running app is marked *unverified*.
 ## 1. The API is experimental and has no version field
 
 **What happens.** `./gui-experimental` is the export's real name. There is no `apiVersion`, no
-signature, no permission prompt and no compatibility window: a minor update can remove an icon name
-or restrict a host function, and the plugin then fails to load. 2.4.0 already removed two icons and
-restricted `System.open`.
+signature, no sandbox, no permission prompt and no compatibility window: a minor update can remove
+an icon name or restrict a host function, and the plugin then fails to load. 2.4.0 already removed
+two icons and restricted `System.open`.
 
 **Why.** The GUI API shipped as experimental from 2.2.0 and says so in its docs.
 
