@@ -2,9 +2,10 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/);
 
-## [Unreleased]
+## [1.2.0] - 2026-12-10
 
-macOS and Linux are supported alongside Windows. Tests and the build run on all three in CI; manual
+Scratch Chat runs on Windows, macOS and Linux: portable paths, an OS-specific data folder, a more
+robust Git lookup and a CI matrix on all three. Tests and the build run on all three in CI; manual
 runs in the app are still verified on Windows only.
 
 ### Added
@@ -15,15 +16,31 @@ runs in the app are still verified on Windows only.
   `$XDG_DATA_HOME/Scratch Chat` on Linux (`~/.local/share/Scratch Chat` when `XDG_DATA_HOME` is
   unset); it is still changeable in Settings.
 - POSIX path handling in the pure path rules and the main-process filesystem work, alongside the
-  existing Windows rules.
+  existing Windows rules. The rules are built per platform (`createPathRules`), so the separator,
+  case folding (also on macOS, whose default filesystem is case-insensitive) and drive/UNC handling
+  follow the host.
 - The CI matrix runs `npm ci`, `npm run check` and `npm run build` on `windows-latest`,
   `ubuntu-latest` and `macos-latest` with Node 24.
+- Platform-aware tests: `test/paths.platform.test.ts`, `test/paths.webview.test.ts`,
+  `test/dialog-model.webview.test.ts`, `test/main-fs.platform.test.ts`, `test/git.test.ts` and
+  `test/keybinds.test.ts` exercise win32, darwin and linux from any host OS.
 
 ### Changed
 
 - Platform-neutral default shortcuts: `Mod+Shift+N` for a new scratch chat, `Mod+Shift+M` for Start
   New Project and `Mod+Shift+E` for Convert to Project (`Mod` is Ctrl on Windows and Linux and Cmd on
   macOS); Settings has no shortcut.
+- **Git is found and run more robustly.** The executable is looked up in the usual per-OS install
+  locations first (a GUI launch on macOS does not inherit the Homebrew PATH), each command is
+  bounded by a 15-second timeout and never prompts for input, and a git older than 2.28 (no
+  `init -b`) falls back to `git init` plus `symbolic-ref HEAD refs/heads/main`.
+
+### Fixed
+
+- **Path validation in the webview.** The app window has no `process`, so the plugin now reads the
+  platform from the browser's own hints (`navigator.platform`, `userAgentData.platform`,
+  `userAgent`) instead of assuming Windows; a `C:\...` location is read with Windows rules and a
+  `/...` one with POSIX rules in the same window.
 
 ## [1.1.0] - 2026-12-10
 

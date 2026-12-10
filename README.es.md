@@ -85,7 +85,7 @@ Estas preferencias viven en el almacén `prefs` del propio plugin, no en `openco
 - **OpenCode Desktop V2** con la API de plugins de interfaz. Compilado contra el SDK
   `@opencode/plugin` **2.4.6** (de npm); la app objetivo es **2.4.5**. La API GUI apareció por
   primera vez en 2.2.0. Fija la versión de la app: no hay `apiVersion` y el contrato es experimental.
-- **Windows 10/11, macOS o Linux.** El plugin declara `os: ["windows", "macos", "linux"]`. La raíz
+- **Windows 10/11, macOS y Linux.** El plugin declara `os: ["windows", "macos", "linux"]`. La raíz
   de datos por defecto es `%LOCALAPPDATA%\Scratch Chat` en Windows,
   `~/Library/Application Support/Scratch Chat` en macOS y `$XDG_DATA_HOME/Scratch Chat` en Linux
   (`~/.local/share/Scratch Chat` si `XDG_DATA_HOME` no está definida); cámbiala en Ajustes.
@@ -109,8 +109,9 @@ publicado en npm:
 npm install opencode-scratch-chat
 ```
 
-Después, añádelo a `~/.config/opencode/opencode.json` (la app lee `opencode.json(c)`,
-nunca `cli.json`):
+El `opencode.json` global está en `C:\Users\<tú>\.config\opencode\opencode.json` en Windows y en
+`~/.config/opencode/opencode.json` en macOS y Linux. Después, añade el plugin a ese archivo (la app
+lee `opencode.json(c)`, nunca `cli.json`):
 
 ```json
 {
