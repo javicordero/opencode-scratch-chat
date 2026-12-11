@@ -15,15 +15,17 @@
 
 </div>
 
-![Vista previa animada de Scratch Chat](docs/assets/teaser.gif)
+Por defecto, OpenCode te obliga a iniciar cada sesión dentro de un proyecto.
 
-## ¿Por qué Scratch Chat?
+Cada vez que tenía una idea para un nuevo proyecto, abría una conversación en ChatGPT o Claude, iteraba sobre ella hasta darle forma y, una vez definida, le pedía a la IA que me generase un prompt para llevarlo a OpenCode y comenzar el desarrollo.
 
-No todas las conversaciones necesitan un proyecto.
+¿Por qué no hacer todo este proceso directamente desde OpenCode?
 
-A veces solo quieres explorar una idea, hacer una pregunta o prototipar algo. Scratch Chat te permite hacer todo eso directamente en OpenCode y convertir la conversación en un proyecto cuando estés listo.
+De esta necesidad nace Scratch Chat. Inicia una conversación sin necesidad de tener un proyecto, explora tus ideas y conviértelas en un proyecto cuando estén listas, conservando los archivos y el historial de la conversación.
 
 Sin cambiar de herramienta. Sin copiar prompts. Sin perder el contexto.
+
+![Vista previa animada de Scratch Chat](docs/assets/teaser.gif)
 
 ## Características
 
