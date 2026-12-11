@@ -45,7 +45,7 @@ Install opencode-scratch-chat for OpenCode Desktop V2 by adding it to the plugin
 
 ### Manual installation
 
-Add the plugin to your global `opencode.json`:
+Add the OpenCode plugin to your global `opencode.json`:
 
 ```json
 {
