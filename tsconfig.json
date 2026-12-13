@@ -7,7 +7,11 @@
     "jsxFactory": "__rune_jsx",
     "jsxFragmentFactory": "__rune_frag",
     "allowJs": true,
-    "checkJs": false,
+    "checkJs": true,
+    "paths": {
+      "@opencode/plugin": ["./types/plugin.d.ts"],
+      "@opencode/ui": ["./types/ui.d.ts"]
+    },
     "noEmit": true,
     "strict": false,
     "lib": ["ES2022"],

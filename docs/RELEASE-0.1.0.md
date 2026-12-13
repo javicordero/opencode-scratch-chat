@@ -1,3 +1,5 @@
+> Historical notes for the standalone Rune plugin. See [current compatibility](COMPATIBILITY.md).
+
 # Scratch Chat 0.1.0
 
 Release notes for the first version in the repository. **Not published**: no remote, no tag, no

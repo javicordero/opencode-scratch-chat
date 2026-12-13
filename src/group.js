@@ -102,4 +102,54 @@ function createGroup(deps) {
   return { ensureNamed };
 }
 
-module.exports = { createGroup, GROUP_NAME };
+// One naming attempt at a time, and none after an attempt settles. `ensureNamed` answers ok in
+// every case that needs no more work (renamed now, already carrying the group name, or its id
+// already in bookkeeping), so an ok result is final; a failure stays retryable on the next
+// session change. A thrown dependency is contained instead of escaping into the host.
+function createNamer(group, spawn) {
+    const schedule = typeof spawn === "function" ? spawn : (fn) => task.spawn(fn);
+    let running = false;
+    let settled = false;
+
+    async function run() {
+        try {
+            const result = await group.ensureNamed();
+            if (result && result.ok === true) settled = true;
+        } catch (e) {
+            // ensureNamed answers Results; a broken dependency must not take the task down.
+        } finally {
+            running = false;
+        }
+    }
+
+    return {
+        // Claims the flight before scheduling, so a burst of changes queues one attempt.
+        attempt() {
+            if (running || settled) return;
+            running = true;
+            try {
+                schedule(run);
+            } catch (e) {
+                // The host refused the task: nothing is in flight, the next change may retry.
+                running = false;
+            }
+        },
+        onSessionsChanged(sessions) {
+            // List crosses the host boundary and materializes every session.
+            if (running || settled) return;
+            try {
+                if (sessions.List().length > 0) this.attempt();
+            } catch (e) {
+                // A later signal can retry if the host is still starting.
+            }
+        },
+        running() {
+            return running;
+        },
+        settled() {
+            return settled;
+        },
+    };
+}
+
+module.exports = { createGroup, createNamer, GROUP_NAME };

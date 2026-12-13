@@ -20,7 +20,7 @@ for (const k of enKeys) {
 }
 
 const used = new Set();
-for (const file of [path.join(root, "init.js")].concat(
+for (const file of [path.join(root, "init.js"), path.join(root, "app.js")].concat(
   fs.readdirSync(path.join(root, "src")).filter((f) => f.endsWith(".js")).map((f) => path.join(root, "src", f))
 )) {
   const text = fs.readFileSync(file, "utf8");

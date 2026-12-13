@@ -16,3 +16,7 @@ coverage
 
 # Local validation notes (personal paths, not part of the product)
 docs/VALIDATION-READY.md
+
+*.zip
+*.tsbuildinfo
+Thumbs.db

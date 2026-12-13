@@ -7,22 +7,15 @@ the trust prompt, reload, verification, uninstall and troubleshooting.
 
 ## Platforms
 
-`plugin.toml` declares `os = ["windows", "linux"]` and `contract = "1.15"`. `web` is
-deliberately left out (the plugin needs a desktop process), so the host only loads it on the
-platforms it declares.
-
-| OS | Status |
-|---|---|
-| Windows | Verified live: the only platform exercised end to end. |
-| Linux | Supported in code. Not yet validated on a real distribution. |
-
-"Supported in code" means the plugin and its scripts handle the platform, but nothing has been
-run on it yet: treat the first Linux install as a test, and report what fails.
+Native OpenCode Desktop (Rune), Windows and Linux. For Electron see
+[legacy/electron](https://github.com/javicordero/opencode-scratch-chat/tree/legacy/electron).
+The npm 1.x package is for Electron only. Native installation needs no npm or build step.
+See [compatibility](COMPATIBILITY.md) for verification scope and migration notes.
 
 ## Requirements
 
-- **OpenCode Rune** with plugin contract **1.15** or newer (`plugin.toml` declares
-  `contract = "1.15"`; a newer 1.x host runs it).
+- **OpenCode Rune** with plugin contract **1.20** or newer (`plugin.toml` declares
+  `contract = "1.20"`; a newer 1.x host runs it).
 - **Git** on `PATH`: the plugin creates the scratch root's repository and the repository of a
   new or converted project.
 - **Windows:** PowerShell **5.1** or newer for the scripts in `scripts\` (`install.ps1`,
@@ -42,45 +35,22 @@ Rune's data folder (`<Data>`) is per OS, and the plugin always goes to `<Data>/p
 
 - `<Data>/plugin-data/scratch-chat` holds the plugin's global stores (settings and
   bookkeeping). It sits outside the plugin folder, so an update or reinstall keeps it.
-- Stable and beta builds use their own data folder names (`rune-opencode.stable`,
-  `rune-opencode.beta`); pass `-Data`/`--data` when yours differs.
-- On Linux, keep `XDG_DATA_HOME` absolute: the XDG spec only honors an absolute value, and the
-  plugin's own lookup ignores a relative one. `install.sh` uses the variable as given.
+- Default profile: dev. Use `--channel stable` or `--channel beta` on Linux and `-Channel stable`
+  or `-Channel beta` on Windows for `rune-opencode.stable` or `rune-opencode.beta`.
+  For a custom profile use `--data`/`-Data` instead. Use the same profile for updates and removal.
+- A relative `XDG_DATA_HOME` is ignored, consistent with the desktop runtime.
+
 - The workspace root with your conversations is a separate folder, `Scratch Chat` inside the
   OS's local app data (`%LOCALAPPDATA%\Scratch Chat` on Windows,
   `${XDG_DATA_HOME:-~/.local/share}/Scratch Chat` on Linux). The install scripts never touch it.
 
-## 1. Development loop: no install
+## 1. Development
 
-For working on the plugin itself. Point the app at the folder: nothing is copied, nothing is
-added to the data folder, and the trust prompt does not apply.
-
-PowerShell (Windows):
-
-```powershell
-$repo = "C:\Users\you\Desktop\opencode-rune-plugins\scratch-chat"
-$app  = "$env:LOCALAPPDATA\Programs\OpenCode Rune\opencode-desktop.exe"
-& $app --plugin-dir $repo --plugin-hot
-```
-
-bash (Linux):
-
-```bash
-repo="$HOME/opencode-rune-plugins/scratch-chat"   # the folder with plugin.toml
-rune="/path/to/opencode-desktop"                  # the OpenCode (Rune) executable
-"$rune" --plugin-dir "$repo" --plugin-hot
-```
-
-On Linux use the binary
-from your AppImage, DEB or RPM install.
-
-- `--plugin-dir` loads the folder as it is on disk: no build step, no copy. It accepts one
-  plugin folder (the one with `plugin.toml`) or a folder of them.
-- `--plugin-hot` watches the loaded plugin folders and reloads them when a file changes. Drop
-  it when you no longer want reloads.
-- A plugin passed on the command line is not an installed plugin, so it runs without asking.
-- `--plugin-index` prints what the plugin registers without opening a window; the validation
-  harness in section 9 uses it.
+Run `npm ci && npm run check` for static checks and tests. Point `--plugin-dir` at a staged
+payload, never a checkout with `node_modules`: the loader parses JavaScript recursively.
+Both validation scripts below stage the runtime payload in temporary directories.
+`--plugin-dir` bypasses the normal trust prompt and capability restrictions. Verify permissions
+separately with a per-user install.
 
 ## 2. Install with the script
 
@@ -112,6 +82,7 @@ Options:
 
 | Windows (`install.ps1`) | Linux (`install.sh`) | Default | Meaning |
 |---|---|---|---|
+| `-Channel <name>` | `--channel <name>` | `dev` | `dev`, `beta` or `stable` |
 | `-Source <path>` | `--source <dir>` | the repository root (the parent of `scripts/`) | where to copy from |
 | `-Data <path>` | `--data <dir>` | the OS data folder above | Rune's data folder |
 | `-Force` | `--force` | off | update an existing install in place |
@@ -155,17 +126,15 @@ Installing by hand is the same payload in the same place:
    in `plugins/scratch-chat/`, not one level deeper.
 3. Restart Rune.
 
-Leave `docs/`, `scripts/`, `test/`, `types/` and `dist/` out: the plugin needs none of them,
+Leave `docs/`, `scripts/`, `test/`, `types/`, `node_modules/` and `dist/` out: the plugin needs none of them,
 and the loader reads every `.js`, `.json`, `plugin.toml` and `icons/*.svg` it finds in the
 folder. To update, replace those files; your settings and conversations are stored elsewhere
 and stay.
 
 ## 4. The trust prompt
 
-The first time Rune loads an installed plugin it has not approved, it asks. The card reads
-**Enable plugin "Scratch Chat"?**, warns that **Scratch Chat 0.1.0 can read and change your
-files, run programs and reach the network. Only enable plugins you trust.**, and offers two
-buttons: **Not now** and **Enable**.
+OpenCode asks **Enable plugin "Scratch Chat"?** on first load. The contract 1.20 prompt lists
+`process` for local filesystem and Git operations and `server-write` for sessions and projects.
 
 - **Enable** saves the answer and runs the plugin. Consent is kept per plugin id and per file
   content: the app stores a SHA-256 of the plugin's files with the approval. A different
@@ -194,7 +163,7 @@ the plugin run, it does not confine the agent to a folder.
 
 ## 6. Verify it loaded
 
-1. **Settings > Extensions > Plugins**: "Scratch Chat 0.1.0" is listed, enabled, with no error.
+1. **Settings > Extensions > Plugins**: "Scratch Chat 2.0.0" is listed, enabled, with no error.
 2. **Command palette**, group **Scratch Chats**: *New scratch chat*, *Start New Project*,
    *Convert to Project* and *Scratch Chat Settings*.
 3. **Sidebar**: *New scratch session* and *New project* below the native actions.
@@ -228,7 +197,7 @@ your conversations (`%LOCALAPPDATA%\Scratch Chat`) is **never** touched unless y
 Linux has no uninstall script yet; delete the same two folders by hand:
 
 ```bash
-data="${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode"   # Linux
+data="${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode"   # dev; append .stable or .beta for those profiles
 rm -rf "$data/plugins/scratch-chat"        # the plugin
 rm -rf "$data/plugin-data/scratch-chat"    # settings and bookkeeping; skip to keep them
 ```
@@ -276,5 +245,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\validate.ps1
 - Never run a windowed `RUNE_DIRS_ROOT` run: a release build starts no sidecar and would talk
   to your own server.
 
-There is no `validate.sh` yet: on Linux, verify by hand (section 6) until the harness
-is ported.
+## 10. Headless verification (Linux)
+
+Run `bash scripts/validate.sh /path/to/opencode-rune` with the extracted Desktop executable.
+The script checks loading, the four commands and the sidebar slot in a temporary profile.

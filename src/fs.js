@@ -140,11 +140,11 @@ function stripTrailing(path, platform) {
 
 // Joins a base with path fragments using the separators of the selected platform,
 // independent of the host running this script.
-function joinFor(platform, base) {
+function joinFor(platform, base, ...parts) {
   const sep = isWindows(platform) ? "\\" : "/";
   let out = String(base);
-  for (let i = 2; i < arguments.length; i += 1) {
-    const leaf = String(arguments[i]).replace(/^[\\/]+/, "");
+  for (const part of parts) {
+    const leaf = String(part).replace(/^[\\/]+/, "");
     if (!leaf) continue;
     if (out === "") out = leaf;
     else if (/[\\/]$/.test(out)) out += leaf;
@@ -278,10 +278,10 @@ function createFs(Process, options) {
       const profile = await envValue("USERPROFILE", platform);
       return profile ? joinFor(platform, profile, "AppData", "Local") : null;
     }
-    const home = await envValue("HOME", platform);
     // The XDG spec only honors an absolute XDG_DATA_HOME; a relative one is ignored.
     const xdg = await envValue("XDG_DATA_HOME", platform);
     if (xdg && xdg.charAt(0) === "/") return xdg;
+    const home = await envValue("HOME", platform);
     return home ? joinFor(platform, home, ".local", "share") : null;
   }
 

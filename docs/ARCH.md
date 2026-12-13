@@ -1,8 +1,8 @@
 # Scratch Chat — architecture and module contracts
 
-Status: implementation contract. Authoritative for module boundaries; change it only with the
-orchestrator. Everything below is derived from the OpenCode Rune contract 1.19 declarations and from
-live API probing against the installed app (see `docs/FINDINGS.md`).
+This document records the native implementation. Original measurements and line references
+are from Rune 1.19. For the current declarations, permissions and verification matrix see
+[compatibility](COMPATIBILITY.md).
 
 ## 1. What this plugin is
 
@@ -430,9 +430,8 @@ keys in the same order (`test/i18n.test.js`).
 7. **Fail soft.** A missing git, a locked folder or a 400 never throws into the host; it becomes a
    `Result` the UI shows.
 8. **Never move a busy session.** `move` queues a busy session until the next step boundary and the running step keeps its old `cwd`; `convert` therefore refuses `session.busy`. A stored `cd` also survives a move — say so in the conversion confirmation instead of pretending the switch is total.
-9. **Contract floor.** `contract = "1.15"` in `plugin.toml`; nothing used may have a higher
-   `@since`. (`home.main` 1.14, `sidebar.section` 1.14, `sidebar.header` 1.15, `PluginDataDir` 1.15,
-   `Sessions.List` 1.14, `PickDirectoryAsync` 1.14.)
+9. **Contract floor.** Version 1.20; the manifest requests `process` and `server-write`.
+
 10. **Reactive `show`, no layout knowledge.** A titlebar item's `show` runs again after
     `Contribution.Refresh` and after any signal the plugin fires, and it reads the settings on every
     call, so a settings write updates both items without a reload. The plugin is never told the
@@ -559,6 +558,5 @@ left on purpose:
   and keeps Confirm disabled until the disk check passes.
 - **Root text field in settings** - Rune uses the folder picker.
 - **Shortcut-row reactivity** - the page reads the bind at render time; no separate reactive row.
-- **`.gitattributes`** - none exists in the repo yet; `scripts/install.sh` needs LF endings, so when one is added it must pin `*.sh eol=lf`. (`os` is no longer in this list: the host does filter by it - `opencode-plugin-runtime/src/boot.rs`, `runs_here` - and `plugin.toml` declares `os = ["windows", "linux"]`, contract 1.15; only Windows has been verified live and Linux still needs real validation.)
+- Shell files are checked out with LF via `.gitattributes`.
 - **npm/Vite/CI tooling, `STATUS`, `ROADMAP`** - V2-specific.
-

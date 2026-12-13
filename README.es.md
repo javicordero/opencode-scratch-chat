@@ -2,21 +2,20 @@
 
 <p align="center"><strong>Empieza con una conversación, termina con un proyecto.</strong></p>
 
-<p align="center">Un plugin nativo para OpenCode Rune que te permite explorar ideas sin crear un proyecto primero.</p>
+<p align="center">Un plugin nativo para OpenCode Desktop que te permite explorar ideas sin crear un proyecto primero.</p>
 
 <p align="center">
   <a href="LICENSE"><img alt="Licencia: MIT" src="https://img.shields.io/badge/license-MIT-242424?style=flat-square&labelColor=161616"></a>
   <a href="docs/INSTALL.md"><img alt="Plataformas: Windows y Linux" src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux-242424?style=flat-square&labelColor=161616"></a>
-  <a href="docs/LIMITATIONS.md"><img alt="Verificado en Windows" src="https://img.shields.io/badge/verified%20on-Windows-242424?style=flat-square&labelColor=161616"></a>
-  <a href="plugin.toml"><img alt="Versión 0.1.0" src="https://img.shields.io/badge/version-0.1.0-242424?style=flat-square&labelColor=161616"></a>
-  <a href="plugin.toml"><img alt="Contrato de plugins 1.15" src="https://img.shields.io/badge/contract-1.15-242424?style=flat-square&labelColor=161616"></a>
+  <a href="plugin.toml"><img alt="Versión 2.0.0" src="https://img.shields.io/badge/version-2.0.0-242424?style=flat-square&labelColor=161616"></a>
+  <a href="plugin.toml"><img alt="Contrato de plugins 1.20" src="https://img.shields.io/badge/contract-1.20-242424?style=flat-square&labelColor=161616"></a>
   <a href="https://x.com/javicordero_dev"><img alt="X: @javicordero_dev" src="https://img.shields.io/badge/X-@javicordero__dev-000000?style=flat-square&logo=x&logoColor=white"></a>
 </p>
 
 <p align="center">
   <a href="README.md">English</a> ·
   <a href="README.es.md">Español</a> ·
-  <a href="https://github.com/javicordero/opencode-scratch-chat">Versión para Desktop V2</a>
+  <a href="https://github.com/javicordero/opencode-scratch-chat/tree/legacy/electron">Electron 1.x</a>
 </p>
 
 Por defecto, OpenCode te obliga a iniciar cada sesión dentro de un proyecto.
@@ -35,17 +34,19 @@ Sin cambiar de herramienta. Sin copiar prompts. Sin perder el contexto.
 
 - **Nuevo chat scratch** — Inicia una conversación sin seleccionar ni crear un proyecto.
 - **Convertir en proyecto** — Convierte un chat scratch en un proyecto independiente, conservando sus archivos y el historial de la conversación.
-- **Nuevo proyecto** — Crea un proyecto, elige su ubicación, inicializa Git y empieza a trabajar sin salir de Rune.
+- **Nuevo proyecto** — Crea un proyecto, elige su ubicación, inicializa Git y empieza a trabajar sin salir de OpenCode.
 - **Chats scratch** — Mantén tus conversaciones scratch organizadas dentro de un grupo de proyectos compartido.
 
 ## Instalación
+
+Esta versión es para **OpenCode Desktop nativo (Rune)**. Si aún usas Electron, conserva [la versión 1.2.2](https://github.com/javicordero/opencode-scratch-chat/tree/legacy/electron). Si ya tienes Scratch Chat en Rune, actualiza en el mismo perfil con `--force` (Linux) o `-Force` (Windows).
 
 ### Usar tu agente de IA
 
 Copia y pega este prompt en tu agente:
 
 ```text
-Instala el plugin Scratch Chat para OpenCode Rune desde https://github.com/javicordero/opencode-rune-scratch-chat usando el script de instalación para mi sistema operativo. Conserva mi configuración y mis espacios de trabajo existentes. Cuando termines, dime que debo reiniciar Rune y aceptar el aviso de confianza del plugin.
+Instala el plugin Scratch Chat para OpenCode Desktop desde https://github.com/javicordero/opencode-scratch-chat usando el script de instalación para mi sistema operativo. Conserva mi configuración y mis espacios de trabajo existentes. Cuando termines, dime que debo reiniciar OpenCode y aceptar el aviso de confianza del plugin.
 ```
 
 ### Instalación manual
@@ -53,8 +54,8 @@ Instala el plugin Scratch Chat para OpenCode Rune desde https://github.com/javic
 Clona el repositorio:
 
 ```sh
-git clone https://github.com/javicordero/opencode-rune-scratch-chat.git
-cd opencode-rune-scratch-chat
+git clone https://github.com/javicordero/opencode-scratch-chat.git
+cd opencode-scratch-chat
 ```
 
 **Windows**
@@ -69,7 +70,9 @@ powershell -NoProfile -File scripts/install.ps1
 bash scripts/install.sh
 ```
 
-Reinicia Rune y selecciona **Enable** cuando se te pida confiar en Scratch Chat. El plugin necesita acceso a tu sistema de archivos y puede ejecutar programas.
+Los comandos usan el perfil `dev`. Para `stable` o `beta`, añade `--channel stable` en Linux o `-Channel stable` en Windows, sustituyendo `stable` por tu canal. Cada perfil guarda sus propios ajustes.
+
+Reinicia OpenCode y selecciona **Enable**. Scratch Chat usa `process` para archivos y Git, y `server-write` para sesiones y proyectos.
 
 Consulta la [guía de instalación](docs/INSTALL.md) para actualizaciones, desinstalación y solución de problemas.
 
@@ -81,17 +84,15 @@ Consulta la [guía de instalación](docs/INSTALL.md) para actualizaciones, desin
 | Nuevo proyecto | `Ctrl+Alt+Shift+M` |
 | Convertir en proyecto | `Ctrl+Shift+C` |
 
-Los atajos se pueden personalizar en los ajustes de Rune.
+Los atajos se pueden personalizar en los ajustes de OpenCode.
 
 También puedes cambiar la ubicación del espacio de trabajo scratch, configurar la inicialización de Git y elegir si se muestran las acciones en la barra de título.
 
 ## Compatibilidad
 
-- OpenCode Rune con contrato de plugins 1.15 o una versión 1.x más reciente compatible.
+- OpenCode Desktop con contrato de plugins 1.20 o una versión 1.x más reciente compatible.
 - Windows y Linux.
 - Git instalado.
-
-Actualmente verificado en Windows. Linux está pendiente de validación manual.
 
 Los espacios de trabajo scratch ofrecen separación organizativa, no un sandbox de seguridad.
 
@@ -114,4 +115,4 @@ Sígueme para nuevos proyectos, desarrollo de software y experimentos con IA.
 
 [MIT](LICENSE)
 
-Un plugin independiente y de código abierto para OpenCode Rune.
+Un plugin independiente y de código abierto para OpenCode Desktop.

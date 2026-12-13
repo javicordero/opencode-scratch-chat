@@ -1,45 +1,8 @@
 "use strict";
 
-// Ports of V2's test/group.test.ts that map to Rune's group flow, plus the retry scheduler
-// init.js runs on Sessions.Changed. The host never starts: sdk, state and workspaces are
-// in-memory doubles, and init.js loads with @opencode/plugin and @opencode/ui stubbed out.
-//
-// Not ported from V2: the cases that assume `root = settings.root` (Rune asks workspaces to
-// ensure the root first) and the primary-server case (Rune addresses no server ids). Rune's
-// catch reports String(e), not e.message, so the throwing-list case checks the code and that
-// the message survives in the detail.
-//
-// The Sessions.Changed hookup in init.js is window wiring (it needs the whole ctx and its
-// services), so it is exercised in the app; its scheduler (createNamer: one flight, settle on
-// success, retry on failure, contain throws) is loaded from init.js and tested here.
-
 const assert = require("node:assert/strict");
-const Module = require("node:module");
 const { test } = require("node:test");
-
-const { GROUP_NAME, createGroup } = require("../src/group.js");
-
-// init.js imports the host's plugin/ui packages; swap them for inert doubles just for the load.
-function loadInit() {
-    const original = Module._load;
-    Module._load = function (request, parent, isMain) {
-        if (request === "@opencode/plugin") {
-            return { defineWindow: (setup) => setup };
-        }
-        if (request === "@opencode/ui") {
-            return {};
-        }
-        return original.call(this, request, parent, isMain);
-    };
-    try {
-        return require("../init.js");
-    } finally {
-        Module._load = original;
-    }
-}
-
-const init = loadInit();
-const { createNamer } = init;
+const { GROUP_NAME, createGroup, createNamer } = require("../src/group.js");
 
 // ---- doubles ---------------------------------------------------------------------------------
 
@@ -357,4 +320,25 @@ test("createNamer: a host that refuses the task leaves the next change able to r
     group.next({ ok: true, value: { renamed: true } });
     namer.attempt();
     assert.strictEqual(queued.length, 1);
+});
+
+test("session changes only read the list while waiting for a retry", async () => {
+    const spawn = makeSpawn();
+    const group = makeNamingGroup();
+    group.next({ ok: false });
+    group.next({ ok: true });
+    const namer = createNamer(group, spawn.spawn);
+    let reads = 0;
+    const sessions = { List: () => (++reads === 1 ? [] : [{}]) };
+    namer.attempt();
+    namer.onSessionsChanged(sessions);
+    await spawn.drain();
+    assert.equal(reads, 0);
+    namer.onSessionsChanged(sessions);
+    assert.equal(spawn.pending(), 0);
+    namer.onSessionsChanged(sessions);
+    await spawn.drain();
+    namer.onSessionsChanged(sessions);
+    assert.equal(reads, 2);
+    assert.equal(group.calls.length, 2);
 });

@@ -8,6 +8,9 @@
     (%LOCALAPPDATA%\Scratch Chat) is never touched unless -RemoveWorkspaces is passed, and then only
     after a confirmation prompt.
 
+.PARAMETER Channel
+    Desktop profile: dev (default), beta or stable. Use instead of -Data.
+
 .PARAMETER Data
     OpenCode Rune's data folder. Defaults to %APPDATA%\rune-opencode.
 
@@ -22,6 +25,8 @@
 #>
 [CmdletBinding()]
 param(
+    [ValidateSet("dev", "beta", "stable")]
+    [string]$Channel = "dev",
     [string]$Data = "",
     [switch]$KeepData,
     [switch]$RemoveWorkspaces
@@ -42,7 +47,10 @@ if ([string]::IsNullOrWhiteSpace($Data)) {
         Write-Host "error: APPDATA is not set; pass -Data <path>."
         exit 1
     }
-    $Data = Join-Path $env:APPDATA "rune-opencode"
+    $profileName = if ($Channel -eq "dev") { "rune-opencode" } else { "rune-opencode." + $Channel.ToLowerInvariant() }
+    $Data = Join-Path $env:APPDATA $profileName
+} elseif ($PSBoundParameters.ContainsKey("Channel")) {
+    throw "Use either -Data or -Channel."
 }
 
 $dataRoot = Resolve-TargetPath $Data

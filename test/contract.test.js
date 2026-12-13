@@ -5,7 +5,7 @@ const path = require("path");
 
 const root = path.join(__dirname, "..");
 const dts = fs.readFileSync(path.join(root, "types", "opencode.d.ts"), "utf8");
-const files = [path.join(root, "init.js")].concat(
+const files = [path.join(root, "init.js"), path.join(root, "app.js")].concat(
   fs.readdirSync(path.join(root, "src")).filter((f) => f.endsWith(".js")).map((f) => path.join(root, "src", f))
 );
 

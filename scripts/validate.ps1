@@ -122,7 +122,7 @@ $Plugin = [IO.Path]::GetFullPath($Plugin)
 $Root   = [IO.Path]::GetFullPath($Root)
 
 $tempFull = [IO.Path]::GetFullPath($env:TEMP).TrimEnd('\')
-if (-not $Root.StartsWith($tempFull, [StringComparison]::OrdinalIgnoreCase)) {
+if (-not $Root.StartsWith(($tempFull + "\"), [StringComparison]::OrdinalIgnoreCase)) {
     throw "Root '$Root' is outside $env:TEMP. Refusing to run: this harness deletes its root."
 }
 if ($Root.TrimEnd('\') -eq $tempFull) {
@@ -160,6 +160,11 @@ try {
     # ============================================================ PHASE A
     Write-Head "Fase A - headless: el plugin aparece en el indice"
 
+    # The host parses every JS file below --plugin-dir, including development dependencies.
+    $stage = Join-Path $Root "stage"
+    & (Join-Path $PSScriptRoot "install.ps1") -Source $Plugin -Data $stage
+    if ($LASTEXITCODE -ne 0) { throw "Could not stage Scratch Chat." }
+    $payload = Join-Path $stage "plugins\scratch-chat"
     $dirs   = Join-Path $Root "dirs"
     $snap   = Join-Path $Root "snap.png"
     $errTxt = Join-Path $Root "index.txt"
@@ -171,7 +176,7 @@ try {
     try {
         # -Wait, no WaitForExit(): en PS 5.1 la propiedad ExitCode solo se rellena con -Wait.
         $app = Start-Process -FilePath $desktop `
-            -ArgumentList @("--plugin-dir", $Plugin, "--plugin-index", "--snap", $snap) `
+            -ArgumentList @("--plugin-dir", ('"' + $payload + '"'), "--plugin-index", "--snap", ('"' + $snap + '"')) `
             -PassThru -NoNewWindow -Wait `
             -RedirectStandardError $errTxt -RedirectStandardOutput $outTxt
         [void]$script:Pids.Add($app.Id)

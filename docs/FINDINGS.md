@@ -1,3 +1,5 @@
+> Historical notes for the standalone Rune plugin. See [current compatibility](COMPATIBILITY.md).
+
 # Findings
 
 What was checked against the real product, one section per check, with the verdict, the method and

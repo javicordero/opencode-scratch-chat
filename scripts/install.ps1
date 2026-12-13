@@ -4,7 +4,7 @@
     Installs the Scratch Chat plugin for the current user.
 
 .DESCRIPTION
-    Reads the plugin id from plugin.toml and copies what OpenCode Rune loads at runtime into
+    Reads the plugin id from plugin.toml and copies what OpenCode Desktop loads at runtime into
     <Data>\plugins\<id>: plugin.toml, the root .js files (init.js, app.js and any local module),
     src\, locales\, icons\ when present, and the READMEs.
 
@@ -15,8 +15,11 @@
 .PARAMETER Source
     Repository root. Defaults to the parent folder of this script.
 
+.PARAMETER Channel
+    Desktop profile: dev (default), beta or stable. Use instead of -Data.
+
 .PARAMETER Data
-    OpenCode Rune's data folder. Defaults to %APPDATA%\rune-opencode.
+    OpenCode Desktop's data folder. Defaults to %APPDATA%\rune-opencode.
 
 .PARAMETER Force
     Update an existing install in place: copy the new files over it and remove files that are no
@@ -34,6 +37,8 @@
 [CmdletBinding()]
 param(
     [string]$Source = "",
+    [ValidateSet("dev", "beta", "stable")]
+    [string]$Channel = "dev",
     [string]$Data = "",
     [switch]$Force,
     [switch]$WhatIf
@@ -153,7 +158,10 @@ if ([string]::IsNullOrWhiteSpace($Data)) {
     if ([string]::IsNullOrWhiteSpace($env:APPDATA)) {
         Stop-WithError "APPDATA is not set; pass -Data <path>."
     }
-    $Data = Join-Path $env:APPDATA "rune-opencode"
+    $profileName = if ($Channel -eq "dev") { "rune-opencode" } else { "rune-opencode." + $Channel.ToLowerInvariant() }
+    $Data = Join-Path $env:APPDATA $profileName
+} elseif ($PSBoundParameters.ContainsKey("Channel")) {
+    throw "Use either -Data or -Channel."
 }
 
 $sourceRoot = Resolve-TargetPath $Source
@@ -347,7 +355,7 @@ try {
     }
 } catch {
     Write-Host ("error: " + $_.Exception.Message)
-    Write-Host "       close OpenCode Rune and try again; nothing outside the plugin folder was changed."
+    Write-Host "       close OpenCode Desktop and try again; nothing outside the plugin folder was changed."
     exit 1
 }
 
@@ -358,13 +366,13 @@ if ($WhatIf) {
 }
 Write-Host "  done."
 Write-Host ""
-Write-Host "Next: OpenCode Rune asks once before it loads an installed plugin."
+Write-Host "Next: OpenCode Desktop asks once before it loads an installed plugin."
 Write-Host '  - The card reads: Enable plugin "Scratch Chat"?'
-Write-Host "  - It warns that a plugin can read and change your files, run programs and reach the network."
+Write-Host "  - Review process (local programs) and server-write (sessions and projects)."
 Write-Host "  - Choose Enable. 'Not now' skips it for this launch; it asks again next launch, and you can"
 Write-Host "    enable it later in Settings > Extensions > Plugins."
 Write-Host "  - Consent is keyed to the SHA-256 of the plugin's files: a different version, or any edit,"
 Write-Host "    asks again."
-Write-Host "  - Restart OpenCode Rune if it is already running."
+Write-Host "  - Restart OpenCode Desktop if it is already running."
 
 exit 0

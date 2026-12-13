@@ -54,7 +54,7 @@ server process ends. Deleting the session does not release the folder, so it can
 **Why.** A loaded location holds a file lock for the life of the server; deleting the session is not
 enough to release it.
 
-**What you can do.** Restart the app (close and reopen OpenCode Rune) and remove the folder, or
+**What you can do.** Restart the app (close and reopen OpenCode Desktop) and remove the folder, or
 remove it in Explorer on Windows (your file manager elsewhere). The plugin does not retry by itself:
 it keeps no background work.
 
@@ -83,33 +83,18 @@ what makes the plugin useful.
 **What you can do.** Use the host's own permission settings per session or per project when you need
 to restrict something; do not rely on this plugin for it.
 
-## 7. Windows is verified; Linux is declared but unvalidated
+## 7. Desktop platforms
 
-**What happens.** `plugin.toml` declares `os = ["windows", "linux"]` (contract 1.15), so a
-Linux host now loads the plugin instead of refusing it. Only Windows has been verified
-live: the POSIX twin tests of the file layer are skipped on Windows, and the plugin has never been
-loaded by OpenCode Rune on Linux. Treat Linux as untested.
-
-**Why.** The code is split by platform, but the host here is Windows and every live check was done
-there. The file layer runs `cmd.exe`/`robocopy` on Windows and `sh` (`test`, `ls`, `mkdir`, `rm`,
-`cp`) on POSIX; Rune's plugin runtime exposes no Node `fs`/`path` or `process`, so `fs/promises` is
-not an option. The platform reaches the plugin from the host's App service (`App.Platform`),
-injected in `init.js`. The path helpers keep per-platform rules (absolute `/…` on POSIX, `C:\` and
-UNC on Windows) and `parentPath` keeps the leading `/` on POSIX. Windows reserved names are
-rejected on every OS on purpose: a folder created on one OS can be opened on Windows.
+The manifest targets Windows and Linux. Filesystem operations use `Process.RunAsync` with
+`cmd.exe`/`robocopy` on Windows or `sh` on Linux. See [compatibility](COMPATIBILITY.md)
+for test coverage and remaining manual checks.
 
 **Deleting and copying.** `removeTree` refuses a whole volume root on both families: a drive or UNC
 share on Windows (`C:\`, `\\server\share`) and `/` on POSIX. `copyTree` never overwrites: the
 destination must be missing or an empty directory. On Windows `robocopy` is the main path, with
 `xcopy` only as a fallback when robocopy cannot start at all.
 
-**Installing and validating.** The install scripts are `scripts/install.ps1` on Windows and
-`scripts/install.sh` on POSIX. There is no `validate.sh` yet: the headless harness exists only as
-`scripts/validate.ps1`, so a POSIX host has no equivalent automated check.
-
-**What you can do.** Use it on Windows. On Linux, expect rough edges: install with
-`scripts/install.sh`, keep real work out of the chats until you have tested the flows yourself, and
-report what breaks. A live run on the platform is the missing validation.
+**Installation and validation:** [Windows and Linux instructions](INSTALL.md).
 
 ## 8. The group only looks grouped when you group by project
 
@@ -285,4 +270,3 @@ tracks the hover with its own signal and re-renders, and the host picks the tone
 
 **What you can do.** Nothing at the UI: a shorter chord in Settings › Shortcuts narrows the chip,
 and the titlebar items carry the same shortcut in their accessible name.
-

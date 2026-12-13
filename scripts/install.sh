@@ -2,7 +2,7 @@
 #
 # install.sh - installs the Scratch Chat plugin for the current user on Linux.
 #
-# Reads the plugin id from plugin.toml and copies what OpenCode Rune loads at runtime into
+# Reads the plugin id from plugin.toml and copies what OpenCode Desktop loads at runtime into
 # <Data>/plugins/<id>: plugin.toml, the root .js files (init.js, app.js and any local module),
 # src/, locales/, icons/ when present, and the READMEs.
 #
@@ -13,10 +13,11 @@
 # <Data> is ${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode on Linux. No elevated privileges:
 # everything stays in the current user's folders.
 #
-# Usage: scripts/install.sh [--source DIR] [--data DIR] [--force] [--dry-run]
+# Usage: scripts/install.sh [--source DIR] [--data DIR | --channel dev|beta|stable] [--force] [--dry-run]
 #
 #   --source DIR  Repository root. Defaults to the parent folder of this script.
-#   --data DIR    OpenCode Rune's data folder. Defaults to the platform folder above.
+#   --channel     Desktop profile: dev (default), beta or stable.
+#   --data DIR    OpenCode Desktop's data folder. Defaults to the platform folder above.
 #   --force       Update an existing install in place: copy the new files over it and remove
 #                 files that are no longer part of the plugin. Only <Data>/plugins/<id> is
 #                 refreshed.
@@ -34,10 +35,11 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 usage() {
     cat <<'EOF'
-usage: install.sh [--source DIR] [--data DIR] [--force] [--dry-run]
+usage: install.sh [--source DIR] [--data DIR | --channel dev|beta|stable] [--force] [--dry-run]
 
   --source DIR  Repository root. Defaults to the parent folder of this script.
-  --data DIR    OpenCode Rune's data folder. Defaults to the platform folder.
+  --channel     Desktop profile: dev (default), beta or stable.
+  --data DIR    OpenCode Desktop's data folder. Defaults to the platform folder.
   --force       Update an existing install in place (plugin-data and the app database are kept).
   --dry-run     Print what would be copied or removed, and change nothing.
 EOF
@@ -46,7 +48,7 @@ EOF
 on_error() {
     local status=$?
     printf 'error: install failed (exit %s).\n' "$status" >&2
-    printf '       close OpenCode Rune and try again; nothing outside the plugin folder was changed.\n' >&2
+    printf '       close OpenCode Desktop and try again; nothing outside the plugin folder was changed.\n' >&2
     exit "$status"
 }
 trap on_error ERR
@@ -128,6 +130,7 @@ is_plugin_relative() {
 
 source_arg=""
 data_arg=""
+channel=""
 force=0
 dry_run=0
 
@@ -140,6 +143,15 @@ while [ $# -gt 0 ]; do
             ;;
         --source=*)
             source_arg=${1#*=}
+            shift
+            ;;
+        --channel)
+            [ $# -ge 2 ] || die "--channel needs dev, beta or stable."
+            channel=$2
+            shift 2
+            ;;
+        --channel=*)
+            channel=${1#*=}
             shift
             ;;
         --data)
@@ -254,8 +266,18 @@ done
 # ---------------------------------------------------------------- destination
 
 if [ -z "$data_arg" ]; then
-    [ -n "${HOME:-}" ] || die "HOME is not set; pass --data <path>."
-    data_arg=${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode
+    case ${channel:-dev} in
+        dev) profile=rune-opencode ;;
+        beta|stable) profile=rune-opencode.$channel ;;
+        *) die "--channel needs dev, beta or stable." ;;
+    esac
+    case ${XDG_DATA_HOME:-} in
+        /*) data_arg=$XDG_DATA_HOME/$profile ;;
+        *)  [ -n "${HOME:-}" ] || die "HOME is not set; pass --data <path>."
+            data_arg=$HOME/.local/share/$profile ;;
+    esac
+elif [ -n "$channel" ]; then
+    die "Use either --data or --channel."
 fi
 data_root=$(absolute_path "$data_arg")
 
@@ -456,14 +478,14 @@ fi
 say "  done."
 say ""
 cat <<'EOF'
-Next: OpenCode Rune asks once before it loads an installed plugin.
+Next: OpenCode Desktop asks once before it loads an installed plugin.
   - The card reads: Enable plugin "Scratch Chat"?
-  - It warns that a plugin can read and change your files, run programs and reach the network.
+  - Review process (local programs) and server-write (sessions and projects).
   - Choose Enable. 'Not now' skips it for this launch; it asks again next launch, and you can
     enable it later in Settings > Extensions > Plugins.
   - Consent is keyed to the SHA-256 of the plugin's files: a different version, or any edit,
     asks again.
-  - Restart OpenCode Rune if it is already running.
+  - Restart OpenCode Desktop if it is already running.
 EOF
 
 exit 0

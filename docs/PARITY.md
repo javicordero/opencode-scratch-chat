@@ -1,3 +1,5 @@
+> Historical notes for the standalone Rune plugin. See [current compatibility](COMPATIBILITY.md).
+
 # Scratch Chat UI parity
 
 Status: specification read from the code at version 0.1.0 (`plugin.toml`, contract 1.15). It describes

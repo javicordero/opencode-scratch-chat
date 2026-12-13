@@ -2,6 +2,17 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/);
 
+## [2.0.0] - Unreleased
+
+- Adopt the native Rune plugin for OpenCode Desktop, retaining its UI, actions and workspace layout.
+- Declare contract 1.20 permissions and support dev, beta and stable installation profiles.
+- Avoid duplicate startup filesystem work and session-list reads after group naming settles.
+- Check both entry points and stage runtime files for headless Desktop validation.
+
+## [1.2.2] - Electron
+
+Final Electron line; source preserved on `legacy/electron`.
+
 ## [1.2.1] - 2026-12-10
 
 ### Changed
