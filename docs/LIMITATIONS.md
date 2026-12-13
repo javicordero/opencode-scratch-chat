@@ -1,218 +1,215 @@
 # Known limitations
 
-What the V2 API and the port cannot do, in the order they are likely to matter. Each item says what
-happens, why, and what is left. Sources are the SDK 2.4.6 and the target app 2.4.5; anything not
-observed in a running app is marked *unverified*.
+Scratch Chat is an organizational separation of folders, not a security sandbox. These are the limits
+that follow from that, in the order they are likely to matter. Each one says what happens, why, and
+what you can do about it.
 
-## 1. The API is experimental and has no version field
+## 1. It is not a sandbox
 
-**What happens.** `./gui-experimental` is the export's real name. There is no `apiVersion`, no
-signature, no sandbox, no permission prompt and no compatibility window: a minor update can remove
-an icon name or restrict a host function, and the plugin then fails to load. 2.4.0 already removed
-two icons and restricted `System.open`.
+**What happens.** All conversations share a single git repository. The root is the server's project
+boundary, not the chat's folder: `read`, `edit` and `write` and the shell can read and write any path
+inside the repository without asking. With the default agent, which allows everything, they can also
+reach outside it.
 
-**Why.** The GUI API shipped as experimental from 2.2.0 and says so in its docs.
+**Why.** The server resolves the project from the nearest `.git` upward and treats every file inside
+that worktree as internal, so a path that stays inside the repository never triggers a permission
+prompt.
 
-**What is left.** Pin the app version, keep `@opencode/plugin` at 2.4.6, write `setup` defensively,
-and check **Settings > Extensions > Plugins** after every update: a `setup` that throws only shows
-up there.
+**What you can do.** Treat a scratch chat as an organizing device, not a containment device: keep
+secrets out of the root, and use the host's permission settings (or a project without a shared root)
+when you need actual isolation. A nested `.git` per conversation would give you a real boundary and
+would also split the group, which is the opposite of what this plugin is for.
 
-## 2. Four slots, none of them a sidebar
+## 2. `AGENTS.md` and `opencode.json` at the root reach every conversation
 
-**What happens.** The public `at` values are `window.bottom`, `session.header`,
-`session.location.menu` and `session.panel.end`. Rune's two `sidebar.section` rows — *New scratch
-chat* and *New project*, under the native rows — **cannot be placed where they were**. There is
-no slot above the session list, and no way to add a section to the sidebar.
+**What happens.** Instructions and configuration are discovered by walking upward. A file at the root
+of the Scratch Chat folder applies to every chat under it: `%LOCALAPPDATA%\Scratch Chat` on Windows,
+`$XDG_DATA_HOME/Scratch Chat` (or
+`~/.local/share/Scratch Chat` when it is unset) on Linux. Because all of those live under your user
+profile, a file at the profile or `$HOME` level reaches them too.
 
-**Why.** The sidebar's own slots are private to the built-in plugins.
+**Why.** The host walks ancestors up to the git root (or to the home directory when the chat sits
+under home), and it walks to the filesystem root looking for `opencode.json`.
 
-**What is left.** The commands (palette and keybind) plus the composer pill for *Convert*, and
-optionally a `Panel` with its own tab or a `TitlebarItem`. None of these is the sidebar; the port
-does not promise one. See [ARCH.md](ARCH.md) §5.
+**What you can do.** Put shared instructions at the root deliberately, knowing they reach every chat.
+The plugin itself never writes anything at the root except `.git`, so anything you find there is
+yours; delete it if it was not intended.
 
-## 3. The session's "..." menu takes no plugin items
+## 3. The native new-session button opens in the root
 
-**What happens.** Rune hung convert and adopt off the conversation row and the header menu.
-In V2, `ctx.add(MenuItem, { menu })` accepts only `session.panel`, `server.add` and `server.row`; the
-header's built-in "..." menu is not extensible.
+**What happens.** The host's own `+` and `Ctrl+N` create a session in the root folder, not in a
+subfolder, so two such sessions share a working directory.
 
-**Why.** The menu is a host component with a fixed item list.
+**Why.** The host owns that button; a plugin cannot rebind it to a different directory.
 
-**What is left.** `session.header` (a button at the end of the header), the panel's "+" menu, or the
-palette. A conversion from a closed tab needs a row in `session.location.menu`.
+**What you can do.** Use **New scratch session** (the first row under the native sidebar actions,
+the palette command or `Ctrl+Alt+Shift+N`) instead. A conversation already born in the root can be
+promoted with **Convert to Project**, which moves it into a folder of its own and keeps its history.
 
-## 4. No filesystem and no child process in a window
+## 4. Deleting a conversation is best effort
 
-**What happens.** In a window, `node:fs` and `node:child_process` are inert placeholders. Creating a
-folder, copying a tree, deleting it and running `git init` happen only in the main process, through
-the plugin's own Ipc (`ScratchFs`). A window call rejects when `main` is off or failed.
+**What happens.** If a conversation ran shell commands, the server keeps its folder locked until the
+server process ends. Deleting the session does not release the folder, so it can stay on disk.
 
-**Why.** The app evaluates the bundle in two processes and gives each only what it can use.
+**Why.** A loaded location holds a file lock for the life of the server; deleting the session is not
+enough to release it.
 
-**What is left.** While the main entry is unavailable — for example the web build, which has no
-main process at all — **every flow that creates or copies a folder is unavailable**, and so is
-*Convert*. There is no fallback: the HTTP `fs` group cannot copy or remove trees.
+**What you can do.** Restart the app (close and reopen OpenCode Rune) and remove the folder, or
+remove it in Explorer on Windows (your file manager elsewhere). The plugin does not retry by itself:
+it keeps no background work.
 
-## 5. No raw HTTP from a window
+## 5. A conversion keeps the source and can leave the agent behind
 
-**What happens.** `Server.RequestAsync` does not exist here. A window has `ctx.client` and
-`ctx.servers.get(id).client`, the typed clients of the sidecar, plus RPC to its own main process.
-An endpoint the client does not generate cannot be called from a window.
+**What happens.** **Convert to Project** copies a chat folder (or moves a conversation that sits at
+the root) into a project folder, initialises a repository there and moves the session. Nothing is
+deleted. If the agent had switched to another directory with a stored `cd`, its working directory
+can stay on the old path until the next message, because the move is a session-level change.
 
-**Why.** The GUI talks to the server through the generated client only.
+**Why.** The plugin never deletes user files as part of a conversion, and the shell's own directory is
+the agent's state, not the session's.
 
-**What is left.** Stay on generated methods (`location.get`, `vcs.init`, `session.get`,
-`session.move`) and route anything else through `main`.
+**What you can do.** Check the new folder (`Convert to Project` shows the destination before it runs),
+delete the old one by hand when you are sure, and send one message after converting to put the agent
+back in the session directory.
 
-## 6. A draft is fire-and-forget
+## 6. There is no optional confinement
 
-**What happens.** `ctx.layout.draft({ server, directory, prompt })` returns `void` and creates no
-session, so the plugin cannot tell whether the chat opened, and there is no event to wait for. A
-draft has no `session` either, so `ctx.sessions.current()` is `undefined` until the user sends
-something.
+**What happens.** There is no "confine to chat" setting. Adding one that only denies the shell would
+not be a real guarantee (the file tools would still reach the whole worktree) and would remove most of
+what makes the plugin useful.
 
-**Why.** The draft is the host's own concept; the API only asks for it.
+**Why.** A boundary the host does not enforce can be documented but not promised.
 
-**What is left.** Create the folder first and accept that a failure surfaces later, at the first
-prompt. The success criterion is the folder existing as a project plus a draft that opens.
+**What you can do.** Use the host's own permission settings per session or per project when you need
+to restrict something; do not rely on this plugin for it.
 
-## 7. `layout.draft` does not validate the directory
+## 7. Windows is verified; Linux is declared but unvalidated
 
-**What happens.** A draft pointing at a directory that does not exist is accepted; the failure
-arrives later, when the session is created. The server, in turn, accepts a nonexistent directory
-and leaves a phantom project row.
+**What happens.** `plugin.toml` declares `os = ["windows", "linux"]` (contract 1.15), so a
+Linux host now loads the plugin instead of refusing it. Only Windows has been verified
+live: the POSIX twin tests of the file layer are skipped on Windows, and the plugin has never been
+loaded by OpenCode Rune on Linux. Treat Linux as untested.
 
-**Why.** Neither side stats the path on the draft call.
+**Why.** The code is split by platform, but the host here is Windows and every live check was done
+there. The file layer runs `cmd.exe`/`robocopy` on Windows and `sh` (`test`, `ls`, `mkdir`, `rm`,
+`cp`) on POSIX; Rune's plugin runtime exposes no Node `fs`/`path` or `process`, so `fs/promises` is
+not an option. The platform reaches the plugin from the host's App service (`App.Platform`),
+injected in `init.js`. The path helpers keep per-platform rules (absolute `/…` on POSIX, `C:\` and
+UNC on Windows) and `parentPath` keeps the leading `/` on POSIX. Windows reserved names are
+rejected on every OS on purpose: a folder created on one OS can be opened on Windows.
 
-**What is left.** The flow creates the directory and registers the project
-(`client.location.get`) *before* opening the draft, and treats that as the check.
+**Deleting and copying.** `removeTree` refuses a whole volume root on both families: a drive or UNC
+share on Windows (`C:\`, `\\server\share`) and `/` on POSIX. `copyTree` never overwrites: the
+destination must be missing or an empty directory. On Windows `robocopy` is the main path, with
+`xcopy` only as a fallback when robocopy cannot start at all.
 
-## 8. `vcs.init` cannot promise a repository of its own
+**Installing and validating.** The install scripts are `scripts/install.ps1` on Windows and
+`scripts/install.sh` on POSIX. There is no `validate.sh` yet: the headless harness exists only as
+`scripts/validate.ps1`, so a POSIX host has no equivalent automated check.
 
-**What happens.** `vcs.init` initialises at the project's directory, not at an arbitrary path, and
-answers **409** both for "there is already a repository here" and for "this folder sits inside
-another repository". The two cases cannot be told apart from the response.
+**What you can do.** Use it on Windows. On Linux, expect rough edges: install with
+`scripts/install.sh`, keep real work out of the chats until you have tested the flows yourself, and
+report what breaks. A live run on the platform is the missing validation.
 
-**Why.** The endpoint maps both conditions to one status.
+## 8. The group only looks grouped when you group by project
 
-**What is left.** The root gets its repository from `git init` in `main`, which is unambiguous.
-Project and conversion targets accept `vcs.init` and treat a 409 as "already has Git"; a folder
-inside another repository keeps that parent repository, which is documented rather than fixed. All
-of this is read from the server source, not executed yet.
+**What happens.** If the sidebar is grouped by status or by server, the Scratch Chats sessions appear
+under those headings like any other session. The plugin's two action rows are always there, but the
+project grouping is a host setting.
 
-## 9. Session moves are deferred, and not transactional
+**Why.** The host groups by whatever the user picked, and the plugin cannot change that setting.
 
-**What happens.** `session.move` answers 204, but with the session active the server moves it at the
-next delivery boundary; the `delivery` value decides what happens to the turn in progress. Once 204
-is returned the destination must never be deleted, because the session may already point at it.
+**What you can do.** Choose **Project** in the sidebar's grouping menu if you want the renamed
+"Scratch Chats" project to be one group.
 
-**Why.** The server owns the move; the plugin only asks.
+## 9. The sidebar rows borrow the native row look, not its exact focus ring
 
-**What is left.** Check `busy` first (`session.get`), verify afterwards with `session.get` that
-`location.directory` is the target, roll back a copied tree **only before** the move, and never
-delete anything after it. The exact effect of each `delivery` value is *unverified*.
+**What happens.** The two rows sit in the plugin's `sidebar.section` slot, below **New session**. They
+copy the native rows' height, padding, radius, 13pt/440 label, 16pt icon, `text-faint` ink that goes
+to full text on hover or focus, and their hover and press fills; their keyboard ring is the host's
+default 2pt ring outside the row, where the native rows draw it inside their edge.
 
-## 10. Cross-platform coverage
+**Why.** The contract offers no navigation-entry slot and no per-node ring choice, so this is the
+closest the host lets a plugin get; the outline reads the same in light and dark themes.
 
-**What works.** The plugin declares `os: ["windows", "linux"]`. The same bundle runs on both platforms. The
-Ipc uses portable `node:fs` calls and a plain `git` spawn, and the default root follows the platform:
-`%LOCALAPPDATA%\Scratch Chat` on Windows, and
-`$XDG_DATA_HOME/Scratch Chat` (or `~/.local/share/Scratch Chat` when the variable is unset) on Linux. The
-root is configurable in Settings.
+**Spacing.** The host wraps every section slot in a column with a 10pt top margin
+(`apps/desktop/src/shell/view/sidebar.rs:363`), while the native rows keep 3pt between them
+(`sidebar.rs:359`). The section cancels the difference with `mt: -7`, so the seam above the first
+row is 3pt: measured at 1280x820, the native rows end at y=166 and the two plugin rows sit at y=169
+and y=200, 28pt tall, 226pt wide, with the label at x=43 and 186pt of room.
 
-**Rules that stay platform-specific.** `validateDirectory` models Windows drive letters and UNC
-shares; on Linux it accepts POSIX absolute paths instead. Reserved device names
-(`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`) are a Windows rule and are still rejected
-on every OS, so a folder created elsewhere stays usable on Windows. Path comparison folds case on
-Windows and compares exactly on Linux.
+**Narrow windows.** At 700x800 the host starts with the sidebar collapsed to its 8pt rail and draws
+no toggle in the titlebar, so the rows are not on screen there at all; when the sidebar is open the
+rows are `w: full` with `minW: 0` and a truncating label, so they shorten instead of overflowing.
 
-**What is left.** Manual validation in the app has only been done on Windows; the Linux
-run is pending, including the app's install paths there. CI builds and tests on
-`windows-latest` and `ubuntu-latest` with Node 24, which is not the same as running
-the app.
+## 10. A project always gets a repository, and a failed `git init` does not block it
 
-## 11. Not a sandbox
+**What happens.** **New project** runs `git init` in the new folder every time; if Git is missing or
+the folder refuses it, the folder and its chat are created anyway and a non-blocking notice says the
+project has no repository.
 
-**What happens.** One root means one git worktree: file tools and the shell can reach every
-conversation folder underneath it, and an `AGENTS.md` or `opencode.json` at the root reaches every
-conversation, because the server walks upward.
+**Why.** The folder is what the user asked for, and a repository can be added later by hand; rolling
+the folder back would lose the name and the open chat for a reason outside the project itself.
 
-**Why.** The root is the project boundary; a nested `.git` per conversation would split the group,
-which is the opposite of the point.
+## 11. `Ctrl+Alt+<letter>` can type a letter instead of running the command
 
-**What is left.** Use the host's permission settings when real isolation is needed. The plugin never
-writes anything at the root except `.git` and conversation folders.
+**What happens.** With a text field focused (the chat composer, a dialog's name field), a chord such as
+`Ctrl+Alt+C` may arrive as typed text (`c`) instead of running the command bound to it.
 
-## 12. Deleting a conversation is not part of this port
+**Why.** On Windows `Ctrl+Alt` is what AltGr sends, so the focused editor takes the key as text before
+the window-wide shortcut does (`features/terminal-surface/src/input.rs:74-75`,
+`apps/desktop/src/surfaces/browser/prompts/keys.rs:69`).
 
-**What happens.** Rune also deletes a chat with its folder (including the `delete.locked` best-effort
-path). The V2 port does not: the command, its confirmation dialog, the `delete.*` error codes and the
-pending-delete bookkeeping were removed by decision. The move half of the old item is kept as the root case of *Convert*.
+**What you can do.** The defaults avoid that shape: no bind uses `Ctrl+Alt+<letter>` without Shift (New is
+`Ctrl+Alt+Shift+N`, Project `Ctrl+Alt+Shift+M`, Convert `Ctrl+Shift+C`). If you
+rebind a command to an Alt chord yourself, leave the field (Escape or Tab) before pressing it, or use
+the palette command.
 
-**Why.** Scope: Delete was not needed to prove the API (see PORT-V2 §6), and the decision is to leave
-the destructive flow out rather than carry it half-verified.
 
-**What is left.** Deleting a chat is the host's own job and its folder stays on disk. The Ipc already
-has `removeTree` (used by the conversion rollback), so it could be ported later, but no phase plans
-it.
 
-## 13. Window state only in the declared store
+## 12. The Convert pill is the host's capsule, not a block
 
-**What happens.** `stores` are window state, keyed `plugin.<id>.<key>` and stored in the app's
-`drafts.sqlite`; main-process values have to go through `ctx.storage.store`. Values must be Effect
-`Schema`s. Rune's own stored settings are not read (no `from` migration is wired), so a user of both
-plugins starts with defaults.
+**What happens.** Above an open conversation, Convert is a small capsule in the row above the
+composer (`AddComposerPill`), not a large block under the input. Its visible label is short
+("Convert"); the full sentence ("Convert to Project…") is its accessible title.
 
-**Why.** The two plugins store under different keys and there is no migration step.
+**Why.** The host draws the capsule and owns its size and placement; the plugin only fills the label,
+the icon, the title and the click handler. The contract publishes no composer slot for an open
+conversation where a plugin could draw its own block (`new-session.composer.after` belongs to the
+new-session screen).
 
-**No migration, on purpose.** `from` could import Rune's `plugin.scratch-chat.settings`, but the V2 id
-is not fixed and Rune never published a V2 build, so there is nothing reliable to read. The store is
-`prefs` (`Store.global` with an Effect `Schema` for `root`, `showActions` and `location`), keyed
-`plugin.<id>.prefs`, in `src/host/state.ts`; whether the host loads and keeps it is *unverified* until
-the plugin runs.
+**What you can do.** Use the capsule, the ≡ menu item or the palette command; all three open the same
+dialog.
 
-## 14. Start-up and packaging
+## 13. A horizontal layout has no sidebar
 
-**What happens.** The whole bundle is evaluated in every window and once in the main process. The
-plugin cannot be installed from a local path with `opencode plugin add` (it rejects local paths);
-the local loop is a directory in `plugins` in the global config, or a fresh `npm`/Git install.
+**What happens.** When the window lays out horizontally, the sidebar does not exist, so the two rows
+("New scratch session", "New project") are not on screen. The actions remain in the ≡ menu and in the
+palette, with their shortcuts.
 
-**Why.** The app loads prebuilt bundles; installing a plugin is a config entry.
+**Why.** The sidebar is a host surface tied to the vertical layout, and the plugin's section lives
+inside it.
 
-**What is left.** Keep module scope free of work (the entry only imports and defines) and pin the
-version in the config. For a local run,
-`docs/VALIDATION.md` §3 uses `OPENCODE_CONFIG_DIR` to point the app at a throwaway config root —
-verified with `opencode debug paths config` (`packages/util/src/global.ts:79`) — while the plugin's own
-root must still be aimed at a throwaway folder from the settings page. The packaged app, an offline
-install and the auto-update of a version range are all *unverified*.
-## 15. The toast port is a subset
+**What you can do.** Use the ≡ menu or the shortcuts.
 
-**What happens.** `ToastPort.show` takes `title`, `description` and a variant of `info`, `success` or
-`error`, and returns nothing. `info` is mapped to the host's `default` variant. The host can also show
-a `loading` toast and hands back a handle to update or dismiss it; the port exposes neither.
+## 14. Multi-window: the menu contract belongs to one window
 
-**Why.** Every flow here reports one outcome in one call. A persistent "working" toast would need a
-handle threaded through the dialog and the flow, for a copy that usually finishes at once.
+**What happens.** The ≡ menu items act on the window that last provided `scratch-chat.actions`. With
+several windows open, the last provider wins; when that window closes the contract is withdrawn and
+the menu items do nothing (Convert shows disabled).
 
-**What is left.** A long conversion shows nothing until it ends. If that ever matters, widen the port
-and the bridge together — the mapping is in `src/host/bridge.ts`.
+**Why.** The app half runs once per process (`app.js`) while the actions live in each window half, and
+`Contracts.Provide` is per window.
 
-## 16. A `SessionView` is derived, not served
+**What you can do.** Keep one window open, or refocus the window you mean and reopen the menu.
 
-**What happens.** `SessionsPort` builds each view from the client's synced state: `title` comes from
-`data.session.get(id)?.title` and `busy` from `data.session.status(id) === "running"`. Both are the
-window's live projection, not a server answer with the session. For `list()`, `directory` comes from
-the session ref's `location`, and can be `""` when the server's list does not carry that session's
-location yet.
+## 15. Scratch Chat commands appear under File
 
-**Why.** The GUI has no `Sessions.Get(id)`; the SDK exposes the sessions mounted in tabs and the
-client's data store, nothing more.
+**What happens.** On Windows and Linux the ≡ popup draws only File…Help, so "New scratch session",
+"New project" and "Convert to Project" appear under File (Archivo) instead of an app menu.
+**What you can do.** Nothing to fix: use the palette or the shortcuts on Windows and Linux.
 
-**What is left.** A title that has not synced reads empty, and `busy` follows the client's status
-rather than a fresh read. Convert re-checks through `session.get` (where busy is `time.busy`) before
-moving, so the decision that writes to disk never depends on the projection.
-
-## 17. `joinPath` does not validate
+## 16. `joinPath` does not validate
 
 **What happens.** `joinPath` trims one side's separators and joins with the platform separator. It
 does not reject `..`, absolute leaves, empty segments or illegal characters. Two edges follow: an
@@ -223,73 +220,69 @@ caller that forgets to validate can build a path outside its root.
 (`validateName`, `validateDirectory`, `isInsideRoot`) so the reason for a refusal stays a `Result`
 code.
 
-**What is left.** Every caller validates first: names through `validateName`, directories through
-`validateDirectory`, and `workspaces`/`convert` re-check with `isInsideRoot` before touching disk.
-Code that adds a call site owns that check.
+**What you can do.** Nothing at the UI: every caller validates first. Code that adds a call site
+owns that check.
 
-## 18. Extended-length (`\\?\`) and device paths are not supported (Windows-only)
+## 17. Extended-length, device, alias and Unicode path forms are not modelled
 
-**What happens.** `validateDirectory` accepts drive and UNC paths. An extended-length path
-(`\\?\C:\...`) or a device path (`\\.\...`) is not modelled: the leading `?`/`.` becomes an ordinary
-segment, so comparisons against a root and the directory the server reports can disagree.
+**What happens.** `validateDirectory` accepts drive and UNC paths. Extended-length paths (`\\?\`)
+and device paths (`\\.\`) are not modelled: the leading `?`/`.` becomes an ordinary segment, so a
+comparison against the root or against the directory the server reports can disagree. Windows
+filename aliases are not modelled either: 8.3 short names, a dot or space in the middle of a name,
+and Unicode normalisation differences all name the same folder to Windows but compare as different
+strings in `samePath`.
 
-**Why.** Windows tooling normally reports paths without the prefix, and Rune never handled them.
+**Why.** Windows tooling normally reports paths without these forms, and the checks cover what Rune
+covered; folding the filesystem's alias rules is a project of its own.
 
-**What is left.** Avoid the prefix in the settings page. A path that arrives with it may pass
-validation and then fail to match an existing project. The form is Windows-only:
-Linux paths have no `\\?\` or `\\.\` prefix.
+**What you can do.** Avoid `\\?\`/`\\.\` in the settings page, and prefer one spelling of a folder.
+The free-name probe (`exists`) still catches the collision that matters when a folder is created.
 
-## 19. Windows filename aliases are not modelled (Windows-only)
-
-**What happens.** The checks cover what Rune covered: reserved device names (with or without an
-extension), illegal characters, a trailing dot or space on the name. They do not fold the other
-aliases Windows accepts — a dot or space in the middle of a name, an 8.3 short name, or Unicode
-normalisation differences — so `My.Chat` and `My.Chat.` are the same folder to Windows but different
-strings to `samePath`.
-
-**Why.** Parity with Rune; modelling the filesystem's alias rules is a project of its own.
-
-**What is left.** The free-name probe (`exists`) catches the collision that matters when creating a
-folder; comparisons between two stored paths may still miss an alias. These aliases are Windows
-forms; none of these Windows alias rules is applied on Linux (case folding is covered in
-§10).
-
-## 20. `workspaceName` caps at `-999`, and the flow stops at 50 attempts
+## 18. `workspaceName` caps at `-999`, and the free-name loop stops at 50 attempts
 
 **What happens.** `workspaceName` tries `-2` … `-999` and, if every candidate is taken, returns
-`<base>-999` — a name that already exists. The scratch flow probes the disk per candidate and gives up
-after 50 attempts with `name.exists`, so in practice it never reaches the cap; the pure function on
-its own does not promise uniqueness.
+`<base>-999` - a name that already exists. The scratch flow probes the disk per candidate and gives
+up after 50 attempts with `name.exists`, so in practice it never reaches the cap; the pure function
+alone does not promise uniqueness.
 
 **Why.** A bounded loop keeps the helper total and free of I/O; the disk is the only authority on a
 free name, so the flow owns the retry.
 
-**What is left.** None for normal use: 50 same-day chats with the same first prompt is the point where
-the error appears, and the next message changes the slug.
+**What you can do.** Normally nothing: 50 same-day chats with the same first prompt is where the
+error appears, and the next message changes the slug.
 
-## 21. The Ipc id depends on `ctx.id` agreeing in both halves
+## 19. With side tabs the titlebar items also land at the foot of the sidebar
 
-**What happens.** `scratchFs(ctx.id)` names the Ipc `<ctx.id>.fs`, because the desktop main process
-accepts only `<pluginId>` or `<pluginId>.<name>` and `Ipc.define` does not namespace a relative id.
-The id is no longer tied to the npm package name: the documented install loads the plugin directory
-as `local`, and `ctx.id` is `local` there.
+**What happens.** The two titlebar items ("New chat" and "New project") sit at the titlebar's end,
+right after the host's `+`, in a horizontal layout. With the sidebar layout (tabs on the side) the
+host draws them at the foot of the sidebar instead, repeating the two action rows. They are hidden
+by default: `showTitlebarActions` is off, so the vertical layout stays clean. Turning it on
+(Settings > Show actions in the titlebar) shows the pills in both placements: horizontal
+after the `+`, vertical at the sidebar's foot with the duplicate.
 
-**Why.** The rule comes from the host, not from the plugin (`host.ts:750`). The SDK exposes
-`ctx.id` on `BaseContext`, which both `SetupContext` and `MainContext` extend.
+**Why.** Hiding them only in the vertical layout is not possible with the supported API, so the
+switch is a manual override instead. The host gives the plugin no way to know or react to the
+placement: there is no slot cleanup (`SlotSpec` is only `{id, at, order, render}`, d.ts:7874-7883;
+the only dispose is `ctx.Disposing` at the half level), a layout change does not bump the plugins
+epoch (slots.rs:555-562, redraw.rs:51-56), and `show` receives no placement information
+(slots.rs:568).
 
-**What is left.** The window (`ctx.main(scratchFs(ctx.id))`) and the main entry
-(`ctx.provide(scratchFs(ctx.id), …)`) must derive the same id. That is read from the SDK types, not
-executed in the real app: if a host ever assigned different ids per process, the bridge would reject
-again. The previous failure (a hard-coded npm name) is gone.
+**What you can do.** Leave the switch off (the default) to keep the sidebar clean; turn it on if you
+want the titlebar shortcuts in the horizontal layout and accept the duplicate in vertical. The ≡
+menu and the palette carry both actions as well.
 
-## 22. The app run is Windows-only so far
+## 20. The sidebar shortcut chip shows only on hover, never on keyboard focus, and is dimmer than the native keycap
 
-**What happens.** Manual validation in the app has been done on Windows only. Linux is
-unverified: no flow, Ipc call or store has been exercised there, and the POSIX path rules have no
-app run behind them yet.
+**What happens.** The two sidebar rows mount their shortcut chip only while the pointer is over the
+row. At rest there is no chip node and the label keeps the full row (186 pt in the measured
+sidebar); while hovered, the chip takes 138.52 pt and the label truncates, and leaving the row
+unmounts it and restores the label. There is no per-row focus event, so keyboard focus does not show
+the chip as it does on the native rows. The chip's keycap also uses the plugin tone (`Tone::Row`),
+dimmer than the native rows' (`Tone::Selected`), and that tone cannot be configured.
 
-**Why.** The target app and every manual run so far are Windows; CI builds and tests on both systems, which is not the same as launching the app.
+**Why.** The contract has no overlay, no per-row focus event and no readable hover state: the plugin
+tracks the hover with its own signal and re-renders, and the host picks the tone of plugin nodes.
 
-**What is left.** Run [VALIDATION.md](VALIDATION.md) on Linux and record the result in
-[ROADMAP §Verification](ROADMAP.md#verification). Until then, treat the Ipc, store and flow
-assumptions here as unconfirmed on those platforms; [STATUS.md](../STATUS.md) keeps the list.
+**What you can do.** Nothing at the UI: a shorter chord in Settings › Shortcuts narrows the chip,
+and the titlebar items carry the same shortcut in their accessible name.
+
