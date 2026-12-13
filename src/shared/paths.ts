@@ -2,7 +2,7 @@ import { fail, ok, type Result } from "./result.ts"
 
 // Pure path helpers: no host APIs, safe to unit test under Node.
 
-export type PathPlatform = "win32" | "darwin" | "linux"
+export type PathPlatform = "win32" | "linux"
 
 export const RESERVED_WORDS: readonly string[] = (function (): readonly string[] {
   const words: string[] = ["CON", "PRN", "AUX", "NUL"]
@@ -93,17 +93,14 @@ export interface PathRules {
 
 /**
  * Builds every platform-dependent helper for one platform. The host bindings below use it with
- * `process.platform`; tests use it to exercise win32, darwin and linux on any machine.
+ * `process.platform`; tests use it to exercise win32 and linux on any machine.
  */
 export function createPathRules(platform: PathPlatform): PathRules {
   const isWindows: boolean = platform === "win32"
   const sep: string = isWindows ? "\\" : "/"
-  // APFS (macOS default) is case-insensitive too, and compares NFC-normalised names.
-  const foldsCase: boolean = isWindows || platform === "darwin"
 
   function normalizeSegment(value: string): string {
-    const text: string = platform === "darwin" ? value.normalize("NFC") : value
-    return foldsCase ? text.toLowerCase() : text
+    return isWindows ? value.toLowerCase() : value
   }
 
   function sameSegment(a: string, b: string): boolean {
@@ -282,13 +279,12 @@ export function validateName(name: unknown): Result<string> {
   return ok(name)
 }
 
-// One browser platform hint ("Win32", "MacIntel", "Linux x86_64", a user agent...) as a platform,
-// or null when it names none. "darwin" is macOS's kernel name, so it is matched as Mac, not as Win.
+// One browser platform hint ("Win32", "Linux x86_64", a user agent...) as a platform,
+// or null when it names none.
 function platformFromHint(hint: string | undefined): PathPlatform | null {
   if (typeof hint !== "string" || hint === "") return null
   const text: string = hint.toLowerCase()
   if (/windows|win32|win64|winnt|wow64/.test(text)) return "win32"
-  if (/macintosh|mac os|macintel|macppc|darwin|iphone|ipad/.test(text)) return "darwin"
   if (/linux|x11|cros/.test(text)) return "linux"
   return null
 }
@@ -314,7 +310,6 @@ function detectPlatform(): PathPlatform {
   if (typeof process !== "undefined" && process && process.platform) {
     const platform: string = process.platform
     if (platform === "win32") return "win32"
-    if (platform === "darwin") return "darwin"
     return "linux"
   }
   return detectNavigatorPlatform() ?? "linux"

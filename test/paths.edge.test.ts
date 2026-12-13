@@ -14,7 +14,7 @@ import {
 import type { Result } from "../src/shared/result.ts"
 
 const WIN: boolean = process.platform === "win32"
-const FOLD: boolean = WIN || process.platform === "darwin"
+const FOLD: boolean = WIN
 const SEP: string = WIN ? "\\" : "/"
 
 // Cases that only make sense on one platform run through explicit rules (as in

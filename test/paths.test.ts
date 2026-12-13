@@ -14,7 +14,7 @@ import {
 import type { Result } from "../src/shared/result.ts"
 
 const WIN: boolean = process.platform === "win32"
-const FOLD: boolean = WIN || process.platform === "darwin"
+const FOLD: boolean = WIN
 
 function expectCode(result: Result<unknown>, expected: string): void {
   assert.ok(result, "no Result returned")
@@ -152,7 +152,7 @@ test("isInsideRoot: accepts either separator", () => {
   assert.strictEqual(isInsideRoot("C:\\Root\\", "C:\\Root\\a\\"), true)
 })
 
-test("isInsideRoot: case-insensitive on win32 and darwin", () => {
+test("isInsideRoot: case-insensitive on win32", () => {
   assert.strictEqual(isInsideRoot("C:\\Root", "c:\\root\\sub"), FOLD)
   assert.strictEqual(isInsideRoot("c:\\ROOT", "C:\\Root\\Sub"), FOLD)
   assert.strictEqual(isInsideRoot("C:\\Root", "c:\\root2\\sub"), false)

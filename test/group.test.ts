@@ -14,11 +14,10 @@ import type {
 
 // In-memory doubles: settings, sessions, the session client and the bookkeeping store.
 
-// The group flow compares canonical paths with the host's rules and CI runs on Windows, macOS
+// The group flow compares canonical paths with the host's rules and CI runs on Windows
 // and Linux, so case-folding expectations follow the host instead of assuming Windows.
 function hostPlatform(): PathPlatform {
   if (process.platform === "win32") return "win32"
-  if (process.platform === "darwin") return "darwin"
   return "linux"
 }
 

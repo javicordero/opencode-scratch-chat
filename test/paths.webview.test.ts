@@ -62,11 +62,6 @@ const WINDOWS: FakeNavigator = {
   userAgent:
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
 }
-const MAC: FakeNavigator = {
-  platform: "MacIntel",
-  userAgent:
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
-}
 const LINUX: FakeNavigator = {
   platform: "Linux x86_64",
   userAgent:
@@ -103,20 +98,11 @@ test("window on Linux: POSIX locations pass and Windows ones fail", async () => 
   )
 })
 
-test("window on macOS: POSIX locations pass, Windows ones fail and case folds", async () => {
-  const rules = await importAsWindow(MAC)
-  for (const location of ["/home/user/x", "/"]) expectOk(rules.validateDirectory(location))
-  for (const location of ["C:\\Users\\Usuario\\Desktop", "C:foo"]) {
-    expectCode(rules.validateDirectory(location), "path.notAbsolute")
-  }
-  assert.equal(rules.samePath("/Users/Me", "/users/me"), true)
-})
-
 test("window platform reads userAgentData, then userAgent, then falls back to POSIX", async () => {
   const data = await importAsWindow({ userAgentData: { platform: "Windows" }, userAgent: "" })
   expectOk(data.validateDirectory("C:\\Users\\Usuario\\Desktop"))
 
-  const agent = await importAsWindow({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)" })
+  const agent = await importAsWindow({ userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" })
   assert.equal(agent.samePath("/Users/Me", "/users/me"), true)
 
   const none = await importAsWindow(undefined)

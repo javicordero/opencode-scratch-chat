@@ -5,7 +5,7 @@
 // no keybind module exists in `packages/schema/src`. The grammar below is the one the app parses
 // binds with, `parseStroke` in `packages/app/src/shell/commands/command.tsx:181`: a comma-separated
 // list of chords, each chord a `+`-joined list of modifiers and one key, lowercased. Modifiers are
-// `ctrl`/`control`, `meta`/`cmd`/`command`, `mod` (Cmd on macOS, Ctrl elsewhere), `alt`/`option` and
+// `ctrl`/`control`, `meta`/`cmd`/`command`, `mod` (Ctrl), `alt`/`option` and
 // `shift`; a key is a lowercase letter, a digit, or one of the names `displayKeybindParts` maps
 // (space, tab, enter/return, escape/esc, backspace, delete, insert, home, end, pageup, pagedown,
 // up/down/left/right, comma, plus). A value of `"none"` unbinds.
@@ -39,8 +39,7 @@ export type KeybindString = Key | `${Modifier}+${Key}` | `${Modifier}+${Modifier
  * These are Rune's chords, restored by product decision: the previous `mod+shift+n/m/e` defaults
  * collided with OpenCode's own shortcuts. The trade-off is documented rather than hidden. On
  * Windows and Linux `ctrl+alt` is AltGr on European layouts: the compositor can swallow the chord
- * before the letter arrives, so AltGr+letter types a character instead of firing the bind. On macOS
- * `option+shift+letter` can produce a dead key for the same reason. `mod+shift+c` (Convert) is also
+ * before the letter arrives, so AltGr+letter types a character instead of firing the bind. `mod+shift+c` (Convert) is also
  * "Inspect element" in DevTools and copy in some terminals. `i`, `j` and `u` stay out of the
  * defaults: `mod+shift+i`/`j` open DevTools and `mod+shift+u` is IBus on Linux.
  *

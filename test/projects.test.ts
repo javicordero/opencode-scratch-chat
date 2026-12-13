@@ -16,8 +16,8 @@ import type {
 
 // Fixtures use the host's own path model: the flows validate every location with
 // validateDirectory, which only accepts absolute paths of the machine running the tests.
-const PLATFORM: "win32" | "darwin" | "linux" =
-  process.platform === "win32" ? "win32" : process.platform === "darwin" ? "darwin" : "linux"
+const PLATFORM: "win32" | "linux" =
+  process.platform === "win32" ? "win32" : "linux"
 const BASE = PLATFORM === "win32" ? "C:\\Users\\someone\\AppData\\Local" : "/home/me/.local/share"
 const DEFAULT_PARENT = joinPath(BASE, "Scratch-Chat-Projects")
 
@@ -199,7 +199,7 @@ test("defaultLocation: never the root or a folder inside it", async () => {
   assert.strictEqual(await inside.projects.defaultLocation(), parentPath(root))
 })
 
-test("defaultLocation: case folding follows the host (win32/darwin fold, linux does not)", async () => {
+test("defaultLocation: case folding follows the host (win32 fold, linux does not)", async () => {
   const folds: boolean = createPathRules(PLATFORM).sameSegment("A", "a")
   const root = joinPath(BASE, "Downloads")
   const saved = joinPath(joinPath(BASE, "downloads"), "Projects")

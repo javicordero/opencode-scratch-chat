@@ -18,8 +18,8 @@ import type {
 
 // Fixtures use the host's own path model: adopt validates its location with
 // validateDirectory, which only accepts absolute paths of the machine running the tests.
-const PLATFORM: "win32" | "darwin" | "linux" =
-  process.platform === "win32" ? "win32" : process.platform === "darwin" ? "darwin" : "linux"
+const PLATFORM: "win32" | "linux" =
+  process.platform === "win32" ? "win32" : "linux"
 const BASE = PLATFORM === "win32" ? "C:\\Users\\someone\\AppData\\Local" : "/home/me/.local/share"
 const OTHER = PLATFORM === "win32" ? "C:\\Other" : "/Other"
 const OUTSIDE = joinPath(OTHER, "chat")

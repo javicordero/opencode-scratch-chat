@@ -34,14 +34,6 @@ test("gitCandidates: Windows skips install roots the environment does not define
   ])
 })
 
-test("gitCandidates: macOS checks Homebrew (both prefixes) before /usr/bin", () => {
-  assert.deepEqual([...gitCandidates("darwin", {})], [
-    "/opt/homebrew/bin/git",
-    "/usr/local/bin/git",
-    "/usr/bin/git",
-  ])
-})
-
 test("gitCandidates: Linux checks the system locations", () => {
   assert.deepEqual([...gitCandidates("linux", {})], ["/usr/bin/git", "/usr/local/bin/git"])
 })
@@ -76,7 +68,6 @@ test("gitInitNeedsFallback: only unknown-option failures trigger the fallback", 
 
 test("gitMissingHint: one install command per platform", () => {
   assert.match(gitMissingHint("win32"), /winget install Git\.Git/)
-  assert.match(gitMissingHint("darwin"), /xcode-select --install/)
   assert.match(gitMissingHint("linux"), /apt install git/)
   assert.match(gitMissingHint("freebsd"), /git-scm\.com/)
 })

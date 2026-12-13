@@ -26,8 +26,6 @@ const resolveCases: ResolveCase[] = [
   { name: "win32: relative LOCALAPPDATA is ignored", platform: "win32", env: { LOCALAPPDATA: "AppData\\Local" }, home: HOME_WIN, expected: WIN_FALLBACK },
   { name: "win32: drive-relative LOCALAPPDATA is ignored", platform: "win32", env: { LOCALAPPDATA: "\\AppData\\Local" }, home: HOME_WIN, expected: WIN_FALLBACK },
 
-  { name: "darwin: Application Support", platform: "darwin", env: {}, home: HOME_POSIX, expected: "/home/me/Library/Application Support" },
-  { name: "darwin: LOCALAPPDATA does not leak in", platform: "darwin", env: { LOCALAPPDATA: "C:\\Data" }, home: HOME_POSIX, expected: "/home/me/Library/Application Support" },
 
   { name: "linux: XDG_DATA_HOME wins", platform: "linux", env: { XDG_DATA_HOME: "/var/data" }, home: HOME_POSIX, expected: "/var/data" },
   { name: "linux: documented fallback without XDG_DATA_HOME", platform: "linux", env: {}, home: HOME_POSIX, expected: "/home/me/.local/share" },
@@ -45,7 +43,6 @@ test("localAppDataFor: the right root per OS", () => {
 
 test("localAppDataFor: throws only when no home and no usable environment", () => {
   assert.throws(() => localAppDataFor("win32", {}, ""), /cannot resolve/)
-  assert.throws(() => localAppDataFor("darwin", {}, ""), /cannot resolve/)
   assert.throws(() => localAppDataFor("linux", {}, ""), /cannot resolve/)
   assert.throws(() => localAppDataFor("linux", { XDG_DATA_HOME: "relative" }, ""), /cannot resolve/)
   // An absolute environment value still resolves when the home directory is unknown.

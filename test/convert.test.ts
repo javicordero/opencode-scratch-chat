@@ -15,7 +15,7 @@ import type {
 // In-memory doubles for fs, settings, sessions and the session client.
 
 // The flow validates the destination with the host rules, so the fixtures follow the host:
-// drive paths on Windows, POSIX paths on macOS/Linux. joinPath adds each host's separator.
+// drive paths on Windows, POSIX paths on Linux. joinPath adds each host's separator.
 const POSIX: boolean = process.platform !== "win32"
 const ROOT: string = POSIX ? "/home/me/Scratch Root" : "C:\\Scratch Root"
 const FROM: string = joinPath(ROOT, "2026-12-08-chat")

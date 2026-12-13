@@ -22,10 +22,8 @@ export default Plugin.define({
   i18n: { en, es },
   icons,
   // The plugin's filesystem work runs in the app's main process through the `ScratchFs` Ipc, so the
-  // window half only makes sense in the desktop app. `OS` in the SDK is exactly "macos" | "windows" |
-  // "linux" ("linux" covers any other desktop); the plugin runs on all three, and the host treats a
-  // listed OS as desktop-only.
-  os: ["windows", "macos", "linux"],
+  // window half only makes sense in the desktop app. Only list the two desktop targets.
+  os: ["windows", "linux"],
   // Synchronous by contract: the host rejects a setup that returns a thenable. `ctx` is read fresh
   // inside every flow call (the bridge looks servers up per call), so nothing caches a client here.
   setup(ctx) {

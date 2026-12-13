@@ -82,7 +82,7 @@ test("gui.tsx declares os, stores, i18n, icons, setup and main", () => {
   const os = source.match(/\bos:\s*\[([^\]]*)\]/)
   assert.ok(os, "gui.tsx does not declare os")
   const declared = [...os[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]).sort()
-  assert.deepStrictEqual(declared, ["linux", "macos", "windows"], "gui.tsx does not declare all desktop OS")
+  assert.deepStrictEqual(declared, ["linux", "windows"], "gui.tsx does not declare the supported desktop OS")
   assert.match(source, /\bsetup\s*\(\s*ctx\s*\)/, "gui.tsx has no setup(ctx) entry")
   assert.match(source, /\bmain\s*,/, "gui.tsx does not pass main to the plugin definition")
   assert.match(source, /\bstores\s*,/, "gui.tsx does not pass stores to the plugin definition")

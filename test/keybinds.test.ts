@@ -3,8 +3,7 @@
 // ctrl or meta, which mean different keys per OS), no two commands may share a chord once `mod` is
 // expanded to ctrl and meta, and none may take a chord the OS, the terminal or the app already
 // reserves. `alt` is allowed by product decision (Rune's restored defaults): on Windows/Linux
-// `ctrl+alt` is AltGr, so an AltGr chord can be swallowed on European layouts, and on macOS
-// `option+shift` can be a dead key; both are documented in `src/ui/keybinds.ts` and rebindable.
+// `ctrl+alt` is AltGr, so an AltGr chord can be swallowed on European layouts.
 
 import assert from "node:assert/strict"
 import { test } from "node:test"
@@ -73,11 +72,11 @@ function parseChord(name: string, chord: string): Chord {
   return { modifiers, key }
 }
 
-/** The chord as each OS resolves it: `mod` becomes ctrl on Windows/Linux and meta on macOS. */
+/** The chord as each OS resolves it: `mod` becomes ctrl on Windows/Linux. */
 function variants(chord: string): readonly string[] {
   const { modifiers, key } = parseChord("keybind", chord)
   const others: readonly string[] = modifiers.filter((modifier: string): boolean => modifier !== "mod")
-  const bases: ReadonlyArray<readonly string[]> = modifiers.includes("mod") ? [["ctrl"], ["meta"]] : [[]]
+  const bases: ReadonlyArray<readonly string[]> = modifiers.includes("mod") ? [["ctrl"]] : [[]]
   return bases.map((base: readonly string[]): string => [...base, ...others, key].join("+"))
 }
 
@@ -111,7 +110,7 @@ test("expanded per OS, no two commands share a chord", () => {
 
 // Chords the app, the terminal or the OS keeps: DevTools (i, j) and IBus on Linux (u).
 // `mod+shift+c` (Convert) and the `alt` chords are no longer denied: they are Rune's restored
-// defaults, accepted as a product decision despite AltGr on Windows/Linux and dead keys on macOS
+// defaults, accepted as a product decision despite AltGr on Windows/Linux
 // (see the header of this file and `src/ui/keybinds.ts`).
 const DENYLIST: readonly string[] = ["mod+shift+i", "mod+shift+j", "mod+shift+u"]
 

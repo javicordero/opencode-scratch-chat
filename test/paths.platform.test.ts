@@ -6,7 +6,7 @@ import type { Result } from "../src/shared/result.ts"
 // The same battery of cases runs for every platform through the factory, so no case is
 // skipped depending on the machine running the tests.
 
-const PLATFORMS: readonly PathPlatform[] = ["win32", "darwin", "linux"]
+const PLATFORMS: readonly PathPlatform[] = ["win32", "linux"]
 
 type Expected<T> = Record<PathPlatform, T>
 
@@ -17,7 +17,7 @@ const NFC_E: string = String.fromCharCode(0xe9)
 const NFD_E: string = String.fromCharCode(0x301)
 
 function same<T>(value: T): Expected<T> {
-  return { win32: value, darwin: value, linux: value }
+  return { win32: value, linux: value }
 }
 
 function expectCode(result: Result<unknown>, expected: string): void {
@@ -36,13 +36,13 @@ interface DirectoryCase {
 }
 
 const DIRECTORY_CASES: readonly DirectoryCase[] = [
-  { path: W("C:/Users/me"), ok: { win32: true, darwin: false, linux: false } },
-  { path: "C:/Users/me", ok: { win32: true, darwin: false, linux: false } },
-  { path: U("server/share/dir"), ok: { win32: true, darwin: false, linux: false } },
+  { path: W("C:/Users/me"), ok: { win32: true, linux: false } },
+  { path: "C:/Users/me", ok: { win32: true, linux: false } },
+  { path: U("server/share/dir"), ok: { win32: true, linux: false } },
   { path: "//server/share", ok: same(true) },
-  { path: "/unix/path", ok: { win32: false, darwin: true, linux: true } },
-  { path: "/", ok: { win32: false, darwin: true, linux: true } },
-  { path: "/home/me/Scratch Chat", ok: { win32: false, darwin: true, linux: true } },
+  { path: "/unix/path", ok: { win32: false, linux: true } },
+  { path: "/", ok: { win32: false, linux: true } },
+  { path: "/home/me/Scratch Chat", ok: { win32: false, linux: true } },
   { path: W("relative/path"), ok: same(false) },
   { path: "relative/path", ok: same(false) },
   { path: "C:", ok: same(false) },
@@ -72,11 +72,11 @@ const PARENT_CASES: readonly ParentCase[] = [
   { path: "C:", parent: same("") },
   { path: U("server/share"), parent: same("") },
   { path: U("server/share/team"), parent: same(U("server/share")) },
-  { path: "/home/user/chat", parent: { win32: "home/user", darwin: "/home/user", linux: "/home/user" } },
-  { path: "/home", parent: { win32: "", darwin: "/", linux: "/" } },
+  { path: "/home/user/chat", parent: { win32: "home/user", linux: "/home/user" } },
+  { path: "/home", parent: { win32: "", linux: "/" } },
   { path: "/", parent: same("") },
-  { path: "//a", parent: { win32: "", darwin: "/", linux: "/" } },
-  { path: "//server/share/team", parent: { win32: "//server/share", darwin: "/server/share", linux: "/server/share" } },
+  { path: "//a", parent: { win32: "", linux: "/" } },
+  { path: "//server/share/team", parent: { win32: "//server/share", linux: "/server/share" } },
   { path: "relative/path", parent: same("relative") },
   { path: "", parent: same("") },
   { path: null, parent: same("") },
@@ -94,15 +94,15 @@ const INSIDE_CASES: readonly InsideCase[] = [
   { root: W("C:/Root"), path: W("C:/Root2/a"), inside: same(false) },
   { root: W("C:/Root"), path: W("C:/Root/a/../b"), inside: same(true) },
   { root: W("C:/Root"), path: W("C:/Root/../Other"), inside: same(false) },
-  { root: W("C:/Root"), path: W("C:/Root/../../../Root/x"), inside: { win32: true, darwin: false, linux: false } },
-  { root: "/", path: "/etc", inside: { win32: false, darwin: true, linux: true } },
+  { root: W("C:/Root"), path: W("C:/Root/../../../Root/x"), inside: { win32: true, linux: false } },
+  { root: "/", path: "/etc", inside: { win32: false, linux: true } },
   { root: "/", path: "/", inside: same(false) },
   { root: "/", path: "/..", inside: same(false) },
   { root: "/", path: "etc", inside: same(false) },
-  { root: "/", path: "//etc", inside: { win32: false, darwin: true, linux: true } },
+  { root: "/", path: "//etc", inside: { win32: false, linux: true } },
   { root: "/home", path: "/home/user", inside: same(true) },
-  { root: U("server/share"), path: U("server/share/../other"), inside: { win32: true, darwin: false, linux: false } },
-  { root: "//server/share", path: "//server/share/../x", inside: { win32: true, darwin: false, linux: false } },
+  { root: U("server/share"), path: U("server/share/../other"), inside: { win32: true, linux: false } },
+  { root: "//server/share", path: "//server/share/../x", inside: { win32: true, linux: false } },
   { root: U("server/share"), path: U("server/share/dir"), inside: same(true) },
 ]
 
@@ -113,12 +113,12 @@ interface FoldCase {
 }
 
 const FOLD_CASES: readonly FoldCase[] = [
-  { root: W("C:/Root"), path: W("c:/root/sub"), inside: { win32: true, darwin: true, linux: false } },
-  { root: "/Users/Me", path: "/users/me/x", inside: { win32: true, darwin: true, linux: false } },
+  { root: W("C:/Root"), path: W("c:/root/sub"), inside: { win32: true, linux: false } },
+  { root: "/Users/Me", path: "/users/me/x", inside: { win32: true, linux: false } },
   {
     root: "/Users/Caf" + NFC_E,
     path: "/Users/Cafe" + NFD_E + "/x",
-    inside: { win32: false, darwin: true, linux: false },
+    inside: { win32: false, linux: false },
   },
 ]
 
@@ -129,9 +129,9 @@ interface SameCase {
 }
 
 const SAME_CASES: readonly SameCase[] = [
-  { a: W("C:/Root/A"), b: W("c:/root/a"), same: { win32: true, darwin: true, linux: false } },
+  { a: W("C:/Root/A"), b: W("c:/root/a"), same: { win32: true, linux: false } },
   { a: W("C:/Root/a"), b: "C:/Root/a", same: same(true) },
-  { a: "/Users/Caf" + NFC_E, b: "/users/cafe" + NFD_E, same: { win32: false, darwin: true, linux: false } },
+  { a: "/Users/Caf" + NFC_E, b: "/users/cafe" + NFD_E, same: { win32: false, linux: false } },
   { a: U("server/share/sub"), b: "//server/share/sub", same: same(true) },
 ]
 
@@ -149,11 +149,11 @@ const JOIN_CASES: readonly JoinCase[] = [
   {
     dir: "//server/share",
     name: "chat",
-    joined: { win32: "//server/share" + B + "chat", darwin: "//server/share/chat", linux: "//server/share/chat" },
+    joined: { win32: "//server/share" + B + "chat", linux: "//server/share/chat" },
   },
   { dir: "/home/user", name: "chat", joined: same("/home/user/chat") },
   { dir: "/", name: "chat", joined: same("/chat") },
-  { dir: "relative", name: "chat", joined: { win32: W("relative/chat"), darwin: "relative/chat", linux: "relative/chat" } },
+  { dir: "relative", name: "chat", joined: { win32: W("relative/chat"), linux: "relative/chat" } },
   { dir: "", name: "chat", joined: same("chat") },
   { dir: W("C:/Root") + B, name: B + "chat", joined: same(W("C:/Root/chat")) },
   { dir: W("C:/Root"), name: "", joined: same(W("C:/Root")) },

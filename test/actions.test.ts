@@ -7,9 +7,9 @@ import type { SessionView } from "../src/shared/types.ts"
 // Ported from Rune actions.test.js: the palette predicates are pure, so no host is involved.
 // The locale and command-registration checks of the original test belong to the UI worker.
 
-// Fixtures use the host's own path model, so the same expectations hold on win32, darwin and linux.
-const PLATFORM: "win32" | "darwin" | "linux" =
-  process.platform === "win32" ? "win32" : process.platform === "darwin" ? "darwin" : "linux"
+// Fixtures use the host's own path model, so the same expectations hold on win32 and linux.
+const PLATFORM: "win32" | "linux" =
+  process.platform === "win32" ? "win32" : "linux"
 const ROOT = PLATFORM === "win32" ? "C:\\Scratch Chat" : "/home/me/Scratch Chat"
 const OTHER = PLATFORM === "win32" ? "C:\\Other" : "/Other"
 
@@ -41,7 +41,7 @@ test("canConvert: the root conversation and any chat folder under the root, not 
   assert.strictEqual(canConvert(AT_ROOT, ""), false)
 })
 
-test("canConvert: case folding follows the host (win32/darwin fold, linux does not)", () => {
+test("canConvert: case folding follows the host (win32 fold, linux does not)", () => {
   const folds = createPathRules(PLATFORM).sameSegment("A", "a")
   assert.strictEqual(canConvert(session({ directory: ROOT.toLowerCase() }), ROOT), folds)
   assert.strictEqual(canConvert(AT_ROOT, ROOT.toLowerCase()), folds)

@@ -1,6 +1,6 @@
 // `git init` for the main process. Spawned with separate argv and no shell, so the directory
 // arrives intact as `cwd` even when it has spaces. The executable is looked up in the usual
-// per-OS install locations first (a GUI launch on macOS does not inherit the Homebrew PATH), every
+// per-OS install locations first, every
 // run is bounded by a timeout, and git is told never to prompt for input.
 
 import { spawn } from "node:child_process"
@@ -62,7 +62,6 @@ export function gitCandidates(platform: NodeJS.Platform, env: NodeJS.ProcessEnv)
     }
     return candidates
   }
-  if (platform === "darwin") return ["/opt/homebrew/bin/git", "/usr/local/bin/git", "/usr/bin/git"]
   if (platform === "linux") return ["/usr/bin/git", "/usr/local/bin/git"]
   return []
 }
@@ -112,9 +111,6 @@ export function gitInitNeedsFallback(output: string): boolean {
 export function gitMissingHint(platform: NodeJS.Platform): string {
   if (platform === "win32") {
     return "Install Git with `winget install Git.Git` or from https://git-scm.com/download/win."
-  }
-  if (platform === "darwin") {
-    return "Install Git with `xcode-select --install` (or `brew install git`)."
   }
   if (platform === "linux") {
     return "Install Git with your package manager, for example `apt install git`."

@@ -53,9 +53,9 @@ test("shortenPath: keeps a UNC share intact", () => {
 })
 
 test("shortenPath: POSIX paths keep the last segment", () => {
-  const support: string = "/Users/me/Library/Application Support/Scratch Chat"
+  const support: string = "/home/user/shared/Documents/Sample projects/Scratch Chat"
   const out: string = expectShortened(support, 48)
-  assert.strictEqual(out, "/Users/me/Library/Application Su.../Scratch Chat")
+  assert.strictEqual(out, "/home/user/shared/Documents/Samp.../Scratch Chat")
   assert.ok(out.endsWith("/Scratch Chat"), out)
 
   // No head room: the tail survives and the leading slash goes with the elided head.

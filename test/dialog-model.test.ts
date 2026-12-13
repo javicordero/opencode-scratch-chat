@@ -16,11 +16,10 @@ import {
 // The dialogs' pure model: the form state, the validation codes Rune used, and which field a code
 // paints. Nothing here renders or touches the host.
 
-// The model is bound to the host's path rules and CI runs this file on Windows, macOS and Linux,
+// The model is bound to the host's path rules and CI runs this file on Windows and Linux,
 // so every path expectation is derived from the same rules the host uses, never from one OS.
 function hostPlatform(): PathPlatform {
   if (process.platform === "win32") return "win32"
-  if (process.platform === "darwin") return "darwin"
   return "linux"
 }
 
@@ -173,7 +172,7 @@ test("usableProjectLocation never pre-fills the scratch root or a folder inside 
   // The root and its children would stay in the Scratch Chats project: the root's parent is used.
   assert.equal(usableProjectLocation(ROOT, ROOT), ROOT_PARENT)
   assert.equal(usableProjectLocation(ROOT + RULES.separator + "2026-12-09-chat", ROOT), ROOT_PARENT)
-  // Case folding is the host's: NTFS/APFS read the lowered path as the root, Linux keeps it.
+  // Case folding is the host's: NTFS reads the lowered path as the root, Linux keeps it.
   const lowered = ROOT.toLowerCase()
   const folds = RULES.samePath(ROOT, lowered)
   assert.equal(

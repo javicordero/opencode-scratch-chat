@@ -50,7 +50,6 @@ export function requireAbsolute(target: string, label: string): string {
  * every OS branch is testable from any machine.
  *
  * - Windows: `LOCALAPPDATA` when it is a non-empty absolute path, else `<home>/AppData/Local`.
- * - macOS: `<home>/Library/Application Support`.
  * - Linux and other POSIX systems: `XDG_DATA_HOME` when it is a non-empty absolute path (a
  *   relative one is ignored, as the XDG spec requires), else `<home>/.local/share`.
  *
@@ -78,8 +77,6 @@ export function localAppDataFor(
     const local = fromEnv("LOCALAPPDATA")
     if (local !== undefined) return local
     if (home.trim() !== "") return join(home, "AppData", "Local")
-  } else if (platform === "darwin") {
-    if (home.trim() !== "") return join(home, "Library", "Application Support")
   } else {
     const xdg = fromEnv("XDG_DATA_HOME")
     if (xdg !== undefined) return xdg

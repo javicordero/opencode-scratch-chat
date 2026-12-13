@@ -38,8 +38,6 @@ test("localAppData: absolute path on every OS, with the documented fallback", ()
     assert.ok(path.isAbsolute(localAppData()), localAppData())
     if (process.platform === "win32") {
       assert.strictEqual(localAppData(), path.join(os.homedir(), "AppData", "Local"))
-    } else if (process.platform === "darwin") {
-      assert.strictEqual(localAppData(), path.join(os.homedir(), "Library", "Application Support"))
     }
   } finally {
     if (saved !== undefined) process.env.LOCALAPPDATA = saved

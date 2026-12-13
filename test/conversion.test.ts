@@ -21,9 +21,9 @@ import type {
 // serve the dispatch tests and the existing-folder tests.
 
 // Fixtures use the host's own path model: validateDirectory only accepts absolute paths of
-// the machine running the tests, so a Windows drive would be rejected on darwin/linux.
-const PLATFORM: "win32" | "darwin" | "linux" =
-  process.platform === "win32" ? "win32" : process.platform === "darwin" ? "darwin" : "linux"
+// the machine running the tests, so a Windows drive would be rejected on linux.
+const PLATFORM: "win32" | "linux" =
+  process.platform === "win32" ? "win32" : "linux"
 const BASE = PLATFORM === "win32" ? "C:\\Users\\someone\\AppData\\Local" : "/home/me"
 const ROOT = joinPath(BASE, "Scratch Root")
 const FROM = joinPath(ROOT, "2026-12-08-chat")

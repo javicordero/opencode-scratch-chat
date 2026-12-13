@@ -12,9 +12,9 @@ import type { ScratchFsPort } from "../src/shared/types.ts"
 // The destination policy on its own: no session, no dialog, an in-memory filesystem.
 
 // Fixtures use the host's own path model, so parent walks and root checks mean the same on
-// win32, darwin and linux.
-const PLATFORM: "win32" | "darwin" | "linux" =
-  process.platform === "win32" ? "win32" : process.platform === "darwin" ? "darwin" : "linux"
+// win32 and linux.
+const PLATFORM: "win32" | "linux" =
+  process.platform === "win32" ? "win32" : "linux"
 const BASE = PLATFORM === "win32" ? "C:\\Users\\someone\\AppData\\Local" : "/home/me/.local/share"
 const WORK = PLATFORM === "win32" ? "C:\\Work" : "/Work"
 const TARGET = joinPath(WORK, "mi-chat")
@@ -152,7 +152,7 @@ test("overlapsRoot: the root, its children and its ancestors collide; a sibling 
 
 test("overlapsRoot: \"/\" contains a POSIX project but not a Windows path", () => {
   const posix: boolean = PLATFORM !== "win32"
-  // isInsideRoot("/", x) is true only on darwin/linux: win32 has no segment-less root.
+  // isInsideRoot("/", x) is true only on linux: win32 has no segment-less root.
   assert.strictEqual(overlapsRoot("/", "/home/me/project"), posix)
   // A written Windows path is not absolute on POSIX, and has no drive on win32 here either.
   assert.strictEqual(overlapsRoot("/", "C:\\project"), false)
