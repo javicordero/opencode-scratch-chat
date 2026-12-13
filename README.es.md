@@ -72,10 +72,10 @@ También puedes cambiar la ubicación del espacio de trabajo scratch y activar o
 ## Compatibilidad
 
 - OpenCode Desktop V2 (versión objetivo: 2.4.5).
-- Windows, macOS y Linux.
+- Windows y Linux.
 - Git instalado.
 
-Actualmente verificado en Windows. macOS y Linux están pendientes de validación manual.
+Actualmente verificado en Windows. Linux está pendiente de validación manual.
 
 La API de plugins de interfaz es experimental y puede introducir cambios incompatibles entre versiones de OpenCode. Los espacios de trabajo scratch ofrecen separación organizativa, no un sandbox de seguridad.
 

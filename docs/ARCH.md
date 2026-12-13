@@ -15,7 +15,7 @@ equivalences, gaps and phase criteria; this document records the resulting desig
 A GUI plugin that turns "start a scratch conversation" into one click:
 
 1. One workspace root, `%LOCALAPPDATA%\Scratch Chat` on Windows,
-   `~/Library/Application Support/Scratch Chat` on macOS or `$XDG_DATA_HOME/Scratch Chat`
+   `$XDG_DATA_HOME/Scratch Chat`
    (`~/.local/share/Scratch Chat` when the variable is unset) on Linux by default, with **one**
    `.git`, so every conversation folder underneath resolves to the same server project.
 2. Each conversation gets its own subfolder of that root, so the agent's working directory is
@@ -41,7 +41,7 @@ export default Plugin.define({
   stores: { prefs: Store.global(SettingsSchema, initial) },
   i18n: { en, es },
   icons: { scratch: SCRATCH_SVG },
-  os: ["windows", "macos", "linux"],
+  os: ["windows", "linux"],
   setup(ctx) { /* settings, bridge, flows, commands, slots, dialogs, settings page */ },
   main,            // registers the ScratchFs Ipc
 })
@@ -132,7 +132,7 @@ off or failed, or when a method throws. **[verified]** (`context.ts`, `main`).
 Realisation choices in `src/main/` **[in repo]**, tested in `test/main-fs.test.ts`:
 
 - `localAppData()` is the platform data base of the default root: `LOCALAPPDATA` on Windows (with
-  `<home>\AppData\Local` as the fallback), `~/Library/Application Support` on macOS, and
+  `<home>\AppData\Local` as the fallback), and
   `$XDG_DATA_HOME` or `~/.local/share` on Linux. Settings can override the root.
 - `mkdirs` is `fs.mkdir(recursive: true)` plus a check that the result is a directory.
 - `copyTree` is `fs.cp` with `recursive: true, force: false`: a missing destination is created, an
@@ -190,18 +190,17 @@ export const stores = { prefs: Store.global(SettingsSchema, initial) }
 | `icons.scratch` | One declarative SVG, registered before setup. |
 
 Keybinds are the host's `Command.bind` strings, parsed by the app's `parseStroke`; `Mod` is Ctrl on
-Windows and Linux and Cmd on macOS. So the defaults read `Ctrl+Alt+Shift+N`, `Ctrl+Alt+Shift+M` and
-`Ctrl+Shift+C` on Windows/Linux, and `Cmd+Option+Shift+N`, `Cmd+Option+Shift+M` and `Cmd+Shift+C` on
-macOS. The defaults are Rune's chords, restored by product decision
+Windows and Linux. So the defaults read `Ctrl+Alt+Shift+N`, `Ctrl+Alt+Shift+M` and
+`Ctrl+Shift+C` on Windows/Linux. The defaults are Rune's chords, restored by product decision
 because the platform-neutral `mod+shift+n/m/e` collided with the host's own shortcuts; the cost is
-that `Ctrl+Alt` is AltGr on Windows/Linux and `Option+Shift` can be a dead key on macOS, and the user
+that `Ctrl+Alt` is AltGr on Windows/Linux, and the user
 can change any of them in **Settings > Shortcuts**.
 The catalogs are inline (`en`, `es`), because the SDK has no locale files.
 
 ## 7. Data layout and naming
 
 The default root is `%LOCALAPPDATA%\Scratch Chat` on Windows,
-`~/Library/Application Support/Scratch Chat` on macOS and `$XDG_DATA_HOME/Scratch Chat`
+`$XDG_DATA_HOME/Scratch Chat`
 (`~/.local/share/Scratch Chat` when unset) on Linux; Settings can point it anywhere.
 
 ```text
@@ -224,14 +223,13 @@ Choices the port made on its own, each reversible and each with its reason:
 
 1. **Root `Scratch Chat` under the platform's data directory** (with the space), not
    `Scratch-Chat`: it keeps Rune's folder name, so the layout and the documentation stay the same;
-   only the base differs (`%LOCALAPPDATA%` on Windows, `~/Library/Application Support` on macOS,
+   only the base differs (`%LOCALAPPDATA%` on Windows and
    `$XDG_DATA_HOME` or `~/.local/share` on Linux). Settings can override it. The project default
    stays `Scratch-Chat-Projects` because a proposed folder is easier to type without spaces.
 2. **`git init` in `main` for the root**, not `vcs.init`: the endpoint initialises the *project*
    directory and answers 409 both for "already a repository" and for "inside another one", so it
    cannot guarantee one `.git` at the root.
-3. **`os: ["windows", "macos", "linux"]`**: the SDK knows exactly those three ("macos", not
-   "darwin"; "linux" covers any other desktop), the filesystem half uses portable `node:fs` and a
+3. **`os: ["windows", "linux"]`**: the filesystem half uses portable `node:fs` and a
    plain `git` spawn, and the host treats a listed OS as desktop-only. The Windows path checks
    stay, and POSIX absolute paths are accepted elsewhere.
 4. **No store migration**: Rune's keys are under another id and no V2 build of Rune exists.

@@ -30,8 +30,8 @@ publishing.
 
 ## Verification
 
-Results of the last run: the checks execute in CI on the three OS (`windows-latest`,
-`ubuntu-latest`, `macos-latest`, Node 24); the app run is Windows so far.
+Results of the last run: the checks execute in CI on both systems (`windows-latest`,
+`ubuntu-latest`, Node 24); the app run is Windows so far.
 
 | Check | Result |
 | --- | --- |
@@ -40,11 +40,11 @@ Results of the last run: the checks execute in CI on the three OS (`windows-late
 | `npm run build` | exit 0; `dist/gui-experimental.cjs`, **47,056 bytes** (13.29 kB gzip), **24 modules**, CommonJS |
 | Bundle shape | one file; `solid-js`, `effect` and `@opencode/*` stay external requires, no bundled copies |
 | Repository | 7 local commits on `main`, no remote |
-| Cross-platform | `os: ["windows", "macos", "linux"]`; CI on the three OS. Manual app validation is Windows-only; macOS and Linux are **[pending]** |
+| Cross-platform | `os: ["windows", "linux"]`; CI on both systems. Manual app validation is Windows-only; Linux is **[pending]** |
 
 The bundle builds and the pure layers pass. The app run is Windows so far; the same flows on
-macOS and Linux are **[pending]**. The manual script is [`docs/VALIDATION.md`](VALIDATION.md) (its
-§0 status predates the entry and is superseded by this section). Unverified on macOS and Linux:
+Linux is **[pending]**. The manual script is [`docs/VALIDATION.md`](VALIDATION.md) (its
+§0 status predates the entry and is superseded by this section). Unverified on Linux:
 the three flows, store persistence, `layout.draft`, the `vcs.init` 409, `experimental.fs.write`,
 the `move` delivery semantics, the Ipc across several windows, the bundle's start-up cost, and
 the 2.4.5 app against the 2.4.6 SDK. These are listed in [`STATUS.md`](../STATUS.md).

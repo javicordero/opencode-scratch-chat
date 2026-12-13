@@ -72,10 +72,10 @@ You can also change the scratch workspace location and enable or disable Git ini
 ## Compatibility
 
 - OpenCode Desktop V2 (target version: 2.4.5).
-- Windows, macOS and Linux.
+- Windows and Linux.
 - Git installed.
 
-Currently verified on Windows. macOS and Linux are pending manual validation.
+Currently verified on Windows. Linux is pending manual validation.
 
 The GUI plugin API is experimental and may introduce breaking changes between OpenCode releases. Scratch workspaces provide organizational separation, not a security sandbox.
 

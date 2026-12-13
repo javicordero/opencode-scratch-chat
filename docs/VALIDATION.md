@@ -1,7 +1,7 @@
 # Validation
 
 The manual script for proving this port in the real app: OpenCode Desktop V2 **2.4.5**. On Windows
-it is installed at `%LOCALAPPDATA%\Programs\@opencode-aidesktop\OpenCode.exe`; the macOS and Linux
+it is installed at `%LOCALAPPDATA%\Programs\@opencode-aidesktop\OpenCode.exe`; the Linux
 install paths are **[pending]**. The app run is Windows-only so far. Nothing here changes the
 user's configuration without permission, and nothing here deletes user data.
 
@@ -25,7 +25,7 @@ checks). The API facts quoted below were read from the V2 source tree at
 | `npm run build` → `dist/gui-experimental.cjs` | **[pending]** | The `Plugin.define` entry and the window modules now exist (`src/gui.tsx`, `src/ui/*`); §2 is what confirms the bundle. |
 | Loading the bundle in the app, F1, F2, F4, §4.7 | **[pending]** | Needs a green build and a load (§3). |
 | F3 (Convert) | **[pending]** | Needs F2's dialog and the `copyTree` / `gitInit` Ipc. |
-| App run on macOS/Linux | **[pending]** | Only the Windows run was done; the app's install paths there are not documented yet. |
+| App run on Linux | **[pending]** | Only the Windows run was done; the app's install paths there are not documented yet. |
 
 Run the sections in order once the build produces `dist/gui-experimental.cjs`. Sections 2 and 3 can be
 exercised earlier to prove the loading path with any throwaway bundle.
@@ -57,8 +57,7 @@ npm run build     # vite build
 ```
 
 `npx vite build --watch` rebuilds the bundle on every change, for the local install loop. CI runs
-`npm ci`, `npm run check` and `npm run build` on `windows-latest`, `ubuntu-latest` and
-`macos-latest` with Node 24 (`.github/workflows/ci.yml`).
+`npm ci`, `npm run check` and `npm run build` on `windows-latest` and `ubuntu-latest` with Node 24 (`.github/workflows/ci.yml`).
 
 | Step | Success looks like | Failure means |
 |---|---|---|
@@ -155,12 +154,12 @@ Steps:
    & "$env:LOCALAPPDATA\Programs\@opencode-aidesktop\OpenCode.exe"
    ```
 
-   On macOS and Linux the app's launch path is [pending]; export the variable in the launching
+   On Linux the app's launch path is [pending]; export the variable in the launching
    shell first:
 
    ```sh
    export OPENCODE_CONFIG_DIR="$cfg"
-   # then launch the installed app; its path on macOS/Linux is [pending]
+   # then launch the installed app; its path on Linux is [pending]
    ```
 
 6. **Confirm the redirection** from another shell during the run:
@@ -179,14 +178,14 @@ What this option does **not** isolate, and why the next point matters:
   (`opencode debug paths` above).
 - The app's own user data does not move: on Windows, `%APPDATA%\ai.opencode.desktop` holds `drafts.sqlite` (the
   plugin's stores live under `plugin.<id>.*`, `packages/desktop/src/main/plugin/storage.ts:19-31`), plus
-  `logs\<timestamp>\`. On macOS and Linux the app data directory is [pending].
+  `logs\<timestamp>\`. On Linux the app data directory is [pending].
 - **Point the plugin's root at a throwaway folder first** (Settings page, §4.4), so no real conversation
   folder is created near the real default root (`%LOCALAPPDATA%\Scratch Chat` on Windows,
-  `~/Library/Application Support/Scratch Chat` on macOS, `$XDG_DATA_HOME/Scratch Chat` on Linux).
+  `$XDG_DATA_HOME/Scratch Chat` on Linux).
 
 **[pending]** Whether the *packaged* app forwards the inherited environment to the sidecar unchanged. The
 main process does not scrub it (`packages/desktop/src/main/lifecycle/environment.ts` only adds `OPENCODE_*`
-flags and, on macOS/Linux, the shell environment), and `packages/desktop/perf/startup.bench.ts:67` sets
+flags and, on Linux, the shell environment), and `packages/desktop/perf/startup.bench.ts:67` sets
 `OPENCODE_CONFIG_DIR` for benchmarks, which is evidence but not a run in the 2.4.5 build. If the plugin does
 not appear, fall back to B.
 
@@ -196,8 +195,8 @@ Ask first, in writing, in the session. Then:
 
 1. Back up:
    `Copy-Item "$env:USERPROFILE\.config\opencode\opencode.json" "$env:USERPROFILE\.config\opencode\opencode.json.bak"`.
-   On macOS/Linux: `cp ~/.config/opencode/opencode.json ~/.config/opencode/opencode.json.bak`.
-2. Copy the bundle to `%USERPROFILE%\.config\opencode\plugins\local\gui-experimental.cjs`. On macOS/Linux:
+   On Linux: `cp ~/.config/opencode/opencode.json ~/.config/opencode/opencode.json.bak`.
+2. Copy the bundle to `%USERPROFILE%\.config\opencode\plugins\local\gui-experimental.cjs`. On Linux:
    `mkdir -p ~/.config/opencode/plugins/local && cp dist/gui-experimental.cjs ~/.config/opencode/plugins/local/gui-experimental.cjs`.
 3. Add `"plugins": ["./plugins/local"]` beside the existing keys; keep every other key as it was.
 4. Restart the app (and `opencode service restart` if the plugin does not appear).
@@ -233,7 +232,6 @@ Get-ChildItem "$env:LOCALAPPDATA\Scratch Chat" -Recurse -Force -Directory -Filte
 ```
 
 ```sh
-root="$HOME/Library/Application Support/Scratch Chat"     # macOS
 root="${XDG_DATA_HOME:-$HOME/.local/share}/Scratch Chat"   # Linux
 git -C "$root" rev-parse --show-toplevel   # the root itself
 find "$root" -type d -name .git | wc -l
@@ -349,8 +347,8 @@ command has no keys shows no tooltip rather than an empty pair.
 
 Rebinds belong to the host, not to the plugin: they are not in `opencode.json`. `Command.bind` is only the
 default and `ctx.keybinds.keybind()` returns the effective value, reactively (`packages/plugin/src/gui/host-apis.ts:1242-1248`).
-`mod` is Ctrl on Windows/Linux and Cmd on macOS, so Convert's `mod+shift+c` is `Ctrl+Shift+C` on
-Windows/Linux and `Cmd+Shift+C` on macOS (`src/ui/keybinds.ts`). On Windows/Linux `Ctrl+Alt` is
+`mod` is Ctrl on Windows/Linux, so Convert's `mod+shift+c` is `Ctrl+Shift+C` on
+Windows/Linux (`src/ui/keybinds.ts`). On Windows/Linux `Ctrl+Alt` is
 AltGr on many European layouts: if `Ctrl+Alt+Shift+N/M` types a character instead of firing, that is
 the documented AltGr trade-off, and rebinding in Settings › Shortcuts is the way out.
 
@@ -415,8 +413,8 @@ so a paraphrase in the UI is a bug in the UI.
 
 | Where | Expected |
 |---|---|
-| Scratch root | Windows `%LOCALAPPDATA%\Scratch Chat`, macOS `~/Library/Application Support/Scratch Chat`, Linux `$XDG_DATA_HOME/Scratch Chat` (or `~/.local/share/Scratch Chat`) — with the space |
-| Default project parent | `Scratch-Chat-Projects` under the same base: `%LOCALAPPDATA%` on Windows, `~/Library/Application Support` on macOS, `$XDG_DATA_HOME` or `~/.local/share` on Linux — hyphenated |
+| Scratch root | Windows `%LOCALAPPDATA%\Scratch Chat`, Linux `$XDG_DATA_HOME/Scratch Chat` (or `~/.local/share/Scratch Chat`) — with the space |
+| Default project parent | `Scratch-Chat-Projects` under the same base: `%LOCALAPPDATA%` on Windows and `$XDG_DATA_HOME` or `~/.local/share` on Linux — hyphenated |
 | `.git` | Exactly one, at the root; the conversation folders inside have none |
 
 ```powershell
@@ -425,9 +423,6 @@ Get-ChildItem "$env:LOCALAPPDATA\Scratch Chat" -Recurse -Force -Directory -Filte
 ```
 
 ```sh
-# macOS
-ls -d "$HOME/Library/Application Support"/Scratch*
-find "$HOME/Library/Application Support/Scratch Chat" -type d -name .git | wc -l
 # Linux
 ls -d "${XDG_DATA_HOME:-$HOME/.local/share}"/Scratch*
 find "${XDG_DATA_HOME:-$HOME/.local/share}/Scratch Chat" -type d -name .git | wc -l
@@ -457,31 +452,31 @@ A bundle built for the wrong process shows up the same way: window code at modul
 |---|---|
 | `%APPDATA%\ai.opencode.desktop\logs\<timestamp>\` | App and main-process log, including plugin load errors and the sidecar's output |
 | `%APPDATA%\ai.opencode.desktop\drafts.sqlite` | The plugin's stores: table `state`, keys `plugin.<id>.*` |
-| The default root: `%LOCALAPPDATA%\Scratch Chat` on Windows, `~/Library/Application Support/Scratch Chat` on macOS, `$XDG_DATA_HOME/Scratch Chat` (or `~/.local/share/Scratch Chat`) on Linux | Which folders exist, whether `.git` sits where it should |
+| The default root: `%LOCALAPPDATA%\Scratch Chat` on Windows and `$XDG_DATA_HOME/Scratch Chat` (or `~/.local/share/Scratch Chat`) on Linux | Which folders exist, whether `.git` sits where it should |
 | `opencode debug paths` | Whether the config redirection is actually in effect |
 | `opencode service status` / `stop` | A stale service holding the old environment |
 | `git -C <dir> rev-parse --show-toplevel` | Which repository a folder really belongs to |
 | Settings › Extensions › Plugins | Load state and the `setup` error |
 
 Copy `drafts.sqlite` before opening it in a SQLite tool; the app keeps it locked while running.
-The app's own data paths above are the Windows ones; on macOS and Linux they are [pending].
+The app's own data paths above are the Windows ones; on Linux they are [pending].
 
 ## 7. Cleanup
 
 1. Remove the plugin entry from whichever config was used: delete the temporary root
    (`Remove-Item -Recurse -Force $cfg`) or restore the backup
    (`Move-Item -Force "$env:USERPROFILE\.config\opencode\opencode.json.bak" "$env:USERPROFILE\.config\opencode\opencode.json"`).
-   On macOS/Linux: `rm -rf "$cfg"`, and restore with
+   On Linux: `rm -rf "$cfg"`, and restore with
    `mv -f ~/.config/opencode/opencode.json.bak ~/.config/opencode/opencode.json`.
 2. Unset the variable in that shell or close it: `Remove-Item Env:\OPENCODE_CONFIG_DIR` on
-   Windows, `unset OPENCODE_CONFIG_DIR` on macOS/Linux. Never set it at user level: it would follow
+   Windows, `unset OPENCODE_CONFIG_DIR` on Linux. Never set it at user level: it would follow
    every launch.
 3. Restart the app and `opencode service restart`, then confirm the plugin is gone from Settings ›
    Extensions › Plugins.
 4. **Do not delete user data**: neither the default root (`%LOCALAPPDATA%\Scratch Chat` on
-   Windows, `~/Library/Application Support/Scratch Chat` on macOS, `$XDG_DATA_HOME/Scratch Chat`
+   Windows and `$XDG_DATA_HOME/Scratch Chat`
    or `~/.local/share/Scratch Chat` on Linux), nor the app's own data directory
-   (`%APPDATA%\ai.opencode.desktop` on Windows; macOS/Linux [pending]) with `drafts.sqlite`, logs
+   (`%APPDATA%\ai.opencode.desktop` on Windows; Linux [pending]) with `drafts.sqlite`, logs
    and tabs. Delete only the throwaway root this script created, and only if the user agrees.
    Leftover `plugin.<id>.*` rows in `state` are harmless.
 5. Keep `dist/` and `node_modules/`; they are the build, not the install.
@@ -500,6 +495,6 @@ run settles it:
 - Startup cost of the bundle being evaluated once per window.
 - Config and cache locations on each OS, and what `OPENCODE_CONFIG_DIR`
   changes beyond the config directory (nothing).
-- The app run on macOS and Linux: install path, plugin load, the flows, store persistence and the
+- The app run on Linux: install path, plugin load, the flows, store persistence and the
   per-OS default root.
 - The comment icon, both shortcut rows and their "No shortcut bound" fallback are drawn as described (§4.7).

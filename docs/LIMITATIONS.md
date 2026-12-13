@@ -114,22 +114,21 @@ delete anything after it. The exact effect of each `delivery` value is *unverifi
 
 ## 10. Cross-platform coverage
 
-**What works.** The plugin declares `os: ["windows", "macos", "linux"]` (the SDK spells macOS
-`macos`), so the host loads it on every desktop OS, and the bundle is the same on all three. The
+**What works.** The plugin declares `os: ["windows", "linux"]`. The same bundle runs on both platforms. The
 Ipc uses portable `node:fs` calls and a plain `git` spawn, and the default root follows the platform:
-`%LOCALAPPDATA%\Scratch Chat` on Windows, `~/Library/Application Support/Scratch Chat` on macOS and
+`%LOCALAPPDATA%\Scratch Chat` on Windows, and
 `$XDG_DATA_HOME/Scratch Chat` (or `~/.local/share/Scratch Chat` when the variable is unset) on Linux. The
 root is configurable in Settings.
 
 **Rules that stay platform-specific.** `validateDirectory` models Windows drive letters and UNC
-shares; on macOS and Linux it accepts POSIX absolute paths instead. Reserved device names
+shares; on Linux it accepts POSIX absolute paths instead. Reserved device names
 (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`) are a Windows rule and are still rejected
 on every OS, so a folder created elsewhere stays usable on Windows. Path comparison folds case on
-Windows and macOS, whose default filesystems are case-insensitive, and compares exactly on Linux.
+Windows and compares exactly on Linux.
 
-**What is left.** Manual validation in the app has only been done on Windows; the macOS and Linux
-runs are pending, including the app's install paths there. CI builds and tests on
-`windows-latest`, `ubuntu-latest` and `macos-latest` with Node 24, which is not the same as running
+**What is left.** Manual validation in the app has only been done on Windows; the Linux
+run is pending, including the app's install paths there. CI builds and tests on
+`windows-latest` and `ubuntu-latest` with Node 24, which is not the same as running
 the app.
 
 ## 11. Not a sandbox
@@ -238,7 +237,7 @@ segment, so comparisons against a root and the directory the server reports can 
 
 **What is left.** Avoid the prefix in the settings page. A path that arrives with it may pass
 validation and then fail to match an existing project. The form is Windows-only:
-macOS and Linux paths have no `\\?\` or `\\.\` prefix.
+Linux paths have no `\\?\` or `\\.\` prefix.
 
 ## 19. Windows filename aliases are not modelled (Windows-only)
 
@@ -252,7 +251,7 @@ strings to `samePath`.
 
 **What is left.** The free-name probe (`exists`) catches the collision that matters when creating a
 folder; comparisons between two stored paths may still miss an alias. These aliases are Windows
-forms; none of these Windows alias rules is applied on macOS or Linux (case folding is covered in
+forms; none of these Windows alias rules is applied on Linux (case folding is covered in
 §10).
 
 ## 20. `workspaceName` caps at `-999`, and the flow stops at 50 attempts
@@ -285,13 +284,12 @@ again. The previous failure (a hard-coded npm name) is gone.
 
 ## 22. The app run is Windows-only so far
 
-**What happens.** Manual validation in the app has been done on Windows only. macOS and Linux are
+**What happens.** Manual validation in the app has been done on Windows only. Linux is
 unverified: no flow, Ipc call or store has been exercised there, and the POSIX path rules have no
 app run behind them yet.
 
-**Why.** The target app and every manual run so far are Windows; CI builds and tests on the three
-OS, which is not the same as launching the app.
+**Why.** The target app and every manual run so far are Windows; CI builds and tests on both systems, which is not the same as launching the app.
 
-**What is left.** Run [VALIDATION.md](VALIDATION.md) on macOS and Linux and record the result in
+**What is left.** Run [VALIDATION.md](VALIDATION.md) on Linux and record the result in
 [ROADMAP §Verification](ROADMAP.md#verification). Until then, treat the Ipc, store and flow
 assumptions here as unconfirmed on those platforms; [STATUS.md](../STATUS.md) keeps the list.

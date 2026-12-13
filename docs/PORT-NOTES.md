@@ -56,8 +56,8 @@ integration, because V2 offers another one. Percentages and LOC come from the po
   filesystem root.
 - A typed layering (`shared` / `main` / `host` / `flows` / `ui`) so the pure rules and formatting stay
   under `node --test` without a window.
-- `os: ["windows", "macos", "linux"]` (the SDK's spelling: "macos", not "darwin"), so the
-  host loads the plugin on every desktop OS; the Windows path checks remain and POSIX absolute
+- `os: ["windows", "linux"]`, so the
+  host loads the plugin on both supported systems; the Windows path checks remain and POSIX absolute
   paths are accepted elsewhere.
 
 ## Not decided
