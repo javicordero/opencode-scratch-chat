@@ -2,7 +2,7 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/);
 
-## [2.0.0] - Unreleased
+## [2.0.0] - 2026-12-14
 
 - Adopt the native Rune plugin for OpenCode Desktop, retaining its UI, actions and workspace layout.
 - Declare contract 1.20 permissions and support dev, beta and stable installation profiles.
