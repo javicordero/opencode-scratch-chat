@@ -38,7 +38,7 @@ Sin cambiar de herramienta. Sin copiar prompts. Sin perder el contexto.
 - **Convertir en proyecto** — Convierte un chat scratch en un proyecto independiente, conservando sus archivos y el historial de la conversación.
 - **Nuevo proyecto** — Crea un proyecto, elige su ubicación, inicializa Git y empieza a trabajar sin salir de OpenCode.
 - **Chats scratch** — Mantén tus conversaciones scratch organizadas dentro de un grupo de proyectos compartido.
-- **Buscar actualizaciones** — Comprueba desde los ajustes del plugin si existe una versión más reciente, con un enlace a ella.
+- **Buscar actualizaciones** — En Linux, comprueba, descarga, verifica e instala una versión más reciente desde los ajustes del plugin tras confirmar, con notas y copia de seguridad.
 
 ## Instalación
 
@@ -104,6 +104,7 @@ Los espacios de trabajo scratch ofrecen separación organizativa, no un sandbox 
 - [Instalación](docs/INSTALL.md)
 - [Arquitectura](docs/ARCH.md)
 - [Limitaciones](docs/LIMITATIONS.md)
+- [Publicación](docs/RELEASING.md)
 - [Changelog](CHANGELOG.md)
 
 ## Autor

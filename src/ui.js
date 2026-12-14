@@ -9,6 +9,8 @@ const actions = require("./actions");
 const paths = require("./paths");
 const convertModule = require("./convert");
 const updatesModule = require("./updates");
+const { createUpdateFlow } = require("./update-flow");
+const { createUpdateIo } = require("./update-io");
 const block = require("./section");
 const titlebar = require("./titlebar");
 
@@ -77,6 +79,8 @@ function createUi(ctx, deps) {
     const Dialog = ctx.GetService("Dialog");
     const System = ctx.GetService("System");
     const Http = ctx.GetService("Http");
+    const Process = ctx.GetService("Process");
+    const App = ctx.GetService("App");
     const Workspace = ctx.GetService("Workspace");
     const Commands = ctx.GetService("Commands");
     const Toast = ctx.GetService("Toast");
@@ -99,9 +103,16 @@ function createUi(ctx, deps) {
 
     const project = { check: idleCheck(), busy: false, seq: 0, timer: null };
     const converting = { sessionId: "", from: "", check: idleCheck(), busy: false, seq: 0, timer: null };
-    // One manual check at a time; the last answer stays on screen across renders and settings-page
-    // reopens. A plugin reload rebuilds this module and starts from idle.
-    const updates = { busy: false, result: null };
+    // One update flow per window, idle until the row's Check button runs. The state survives
+    // renders and settings-page reopens; a plugin reload rebuilds it from idle.
+    const platform = typeof deps.platform === "string" ? deps.platform : App.Platform;
+    const updateFlow = createUpdateFlow({
+        Http: Http,
+        io: createUpdateIo({ Process: Process, App: App }),
+        platform: platform,
+        now: () => Date.now(),
+        changed: () => refresh(),
+    });
     // Set while the dialog fills its own fields: their Changed handlers must not validate half-typed state.
     let priming = false;
 
@@ -324,83 +335,192 @@ function createUi(ctx, deps) {
         System.Reveal(root);
     }
 
-    // ---- the update check --------------------------------------------------------------------
+    // ---- the update flow ---------------------------------------------------------------------
 
-    // On demand only: nothing here runs at startup, and the button is the only caller. The host
-    // gates `Http` behind the manifest's `network` capability; a failure (offline, a non-2xx, a
-    // body over the cap) stays neutral - no red, no throw - and the next press tries again.
-    function checkUpdates() {
-        if (updates.busy) {
-            return;
+    // On demand only: nothing here runs at startup, and every action starts from the row. The
+    // flow owns the phase and the double-click guard; this section only renders it and opens the
+    // two links that remain external (release notes and the release page on a gated platform).
+    function updateState() {
+        return updateFlow.state();
+    }
+
+    function reasonText(code) {
+        const key = "settings.updates.reason." + (typeof code === "string" && code ? code : "unknown");
+        const text = t(key);
+        return text === key ? t("settings.updates.reason.unknown") : text;
+    }
+
+    function updateDescription() {
+        const current = updateState();
+        if (current.phase === "checking") {
+            return t("settings.updates.checking");
         }
-        updates.busy = true;
-        updates.result = null;
-        refresh();
+        if (current.phase === "uptodate") {
+            return t("settings.updates.latest", { version: current.version || updatesModule.LOCAL_VERSION });
+        }
+        if (current.phase === "available") {
+            return platform === "linux"
+                ? t("settings.updates.available", { version: current.version })
+                : t("settings.updates.platformGate");
+        }
+        if (current.phase === "downloading") {
+            return t("settings.updates.downloading", { version: current.version });
+        }
+        if (current.phase === "verifying") {
+            return t("settings.updates.verifying");
+        }
+        if (current.phase === "ready") {
+            return t("settings.updates.ready", { version: current.version, backup: current.backup });
+        }
+        if (current.phase === "installing") {
+            return t("settings.updates.installing", { version: current.version });
+        }
+        if (current.phase === "done") {
+            return t("settings.updates.done", { version: current.version });
+        }
+        if (current.phase === "failed") {
+            if (current.reason === "restore" && current.backup) {
+                return t("settings.updates.failedRestore", { backup: current.backup });
+            }
+            return t("settings.updates.failed", { reason: reasonText(current.reason) });
+        }
+        return t("settings.updates.description");
+    }
+
+    function updateLinks() {
+        const current = updateState();
+        return updatesModule.availableLinks({
+            kind: current.phase === "available" ? "available" : "",
+            version: current.version,
+        });
+    }
+
+    function openUrl(url) {
+        try {
+            System.OpenExternal(url);
+        } catch (e) {
+            // A host that cannot open a browser leaves the row as it is.
+        }
+    }
+
+    // Every action is a task; a synchronous task.spawn refusal leaves the row as it was.
+    function runUpdate(action) {
         try {
             task.spawn(async () => {
-                let res = null;
                 try {
-                    res = await updatesModule.checkLatest(Http);
+                    await action();
                 } catch (e) {
-                    res = null;
+                    // The flow records its own neutral failure before answering.
                 }
-                updates.busy = false;
-                if (!res || res.ok === false) {
-                    updates.result = { kind: "failed" };
-                    refresh();
-                    return;
-                }
-                const value = res.value && typeof res.value === "object" ? res.value : {};
-                if (value.available === true) {
-                    const version = typeof value.version === "string" ? value.version : "";
-                    updates.result = { kind: "available", version: version };
-                    refresh();
-                    // The toast's action opens the release page; nothing is installed from here.
-                    try {
-                        Toast.Show({
-                            title: t("settings.updates.available", { version: version }),
-                            actions: [{ label: t("settings.updates.open"), openUrl: updatesModule.RELEASES_URL }],
-                        });
-                    } catch (e) {
-                        // The row still shows the result and its own release button.
-                    }
-                    return;
-                }
-                updates.result = { kind: "latest", version: updatesModule.LOCAL_VERSION };
                 refresh();
             });
         } catch (e) {
-            // A host that cannot schedule the task leaves the row usable and says the check failed.
-            updates.busy = false;
-            updates.result = { kind: "failed" };
             refresh();
         }
     }
 
-    // The line under the row title: the explanation until a check answers, then its outcome.
-    function updateDescription() {
-        const result = updates.result;
-        if (updates.busy) {
-            return t("settings.updates.checking");
-        }
-        if (!result || typeof result !== "object") {
-            return t("settings.updates.description");
-        }
-        if (result.kind === "latest") {
-            return t("settings.updates.latest", { version: result.version || updatesModule.LOCAL_VERSION });
-        }
-        if (result.kind === "available") {
-            return t("settings.updates.available", { version: result.version });
-        }
-        return errorText("update.failed");
-    }
+    function updateActions() {
+        const current = updateState();
+        const links = updateLinks();
+        const phase = current.phase;
+        const children = [];
 
-    function openRelease() {
-        try {
-            System.OpenExternal(updatesModule.RELEASES_URL);
-        } catch (e) {
-            // A host that cannot open a browser leaves the row as it is.
+        if (phase === "idle" || phase === "uptodate" || phase === "available" || phase === "failed") {
+            children.push(
+                ui.button({
+                    key: "scratch-chat-settings-updates-check",
+                    text: t("settings.updates.check"),
+                    variant: "outline",
+                    size: "small",
+                    onPress: () => {
+                        runUpdate(() => updateFlow.check());
+                    },
+                })
+            );
         }
+        if (phase === "checking") {
+            children.push(
+                ui.button({
+                    key: "scratch-chat-settings-updates-check",
+                    text: t("settings.updates.check"),
+                    variant: "outline",
+                    size: "small",
+                    disabled: true,
+                    loading: true,
+                    onPress: () => {},
+                })
+            );
+        }
+        if (phase === "available" && links) {
+            if (platform === "linux") {
+                children.push(
+                    ui.button({
+                        key: "scratch-chat-settings-updates-download",
+                        text: t("settings.updates.download", { version: current.version }),
+                        variant: "contrast",
+                        size: "small",
+                        onPress: () => {
+                            runUpdate(() => updateFlow.download());
+                        },
+                    })
+                );
+            }
+            children.push(
+                ui.button({
+                    key: "scratch-chat-settings-updates-notes",
+                    text: t("settings.updates.notes"),
+                    variant: "ghost",
+                    size: "small",
+                    onPress: () => {
+                        openUrl(links.notes);
+                    },
+                })
+            );
+        }
+        if (phase === "ready") {
+            children.push(
+                ui.button({
+                    key: "scratch-chat-settings-updates-install",
+                    text: t("settings.updates.install", { version: current.version }),
+                    variant: "contrast",
+                    size: "small",
+                    onPress: () => {
+                        runUpdate(() => updateFlow.install());
+                    },
+                }),
+                ui.button({
+                    key: "scratch-chat-settings-updates-cancel",
+                    text: t("common.cancel"),
+                    variant: "neutral",
+                    size: "small",
+                    onPress: () => {
+                        updateFlow.cancel();
+                        refresh();
+                    },
+                })
+            );
+        }
+        if (phase === "downloading" || phase === "verifying" || phase === "installing") {
+            const label =
+                phase === "downloading"
+                    ? t("settings.updates.downloading", { version: current.version })
+                    : phase === "verifying"
+                      ? t("settings.updates.verifying")
+                      : t("settings.updates.installing", { version: current.version });
+            children.push(
+                ui.button({
+                    key: "scratch-chat-settings-updates-working",
+                    text: label,
+                    variant: "outline",
+                    size: "small",
+                    disabled: true,
+                    loading: true,
+                    onPress: () => {},
+                })
+            );
+        }
+
+        return ui.row({ key: "scratch-chat-settings-updates-actions", gap: 8, align: "center", wrap: true }, children);
     }
 
     // ---- live validation ---------------------------------------------------------------------
@@ -723,6 +843,7 @@ function createUi(ctx, deps) {
             keys = null;
             convertKeys = null;
         }
+        const update = updateState();
 
         const rows = [
             ui.settingsRow(
@@ -818,34 +939,14 @@ function createUi(ctx, deps) {
                     id: "settings-updates",
                     title: t("settings.updates"),
                     description: updateDescription(),
-                    // Announce the outcome when it lands; the row keeps the neutral description
-                    // style even on failure, so a failed check never paints red.
-                    role: updates.result ? "alert" : "none",
+                    // Announce a ready confirmation or an outcome; the description stays neutral
+                    // even on failure, so an update never paints a red error line.
+                    role:
+                        update.phase === "failed" || update.phase === "ready" || update.phase === "done"
+                            ? "alert"
+                            : "none",
                 },
-                ui.row({ key: "scratch-chat-settings-updates-actions", gap: 8, align: "center" }, [
-                    ui.button({
-                        key: "scratch-chat-settings-updates-check",
-                        text: t("settings.updates.check"),
-                        variant: "outline",
-                        size: "small",
-                        disabled: updates.busy,
-                        loading: updates.busy,
-                        onPress: () => {
-                            checkUpdates();
-                        },
-                    }),
-                    updates.result && updates.result.kind === "available"
-                        ? ui.button({
-                              key: "scratch-chat-settings-updates-release",
-                              text: t("settings.updates.open"),
-                              variant: "neutral",
-                              size: "small",
-                              onPress: () => {
-                                  openRelease();
-                              },
-                          })
-                        : null,
-                ])
+                updateActions()
             ),
         ];
 
@@ -1250,7 +1351,7 @@ function createUi(ctx, deps) {
             {
                 id: "settings-updates",
                 title: t("settings.updates"),
-                keywords: "update upgrade version release check latest",
+                keywords: "update upgrade version release check latest download install backup restart reload trust approve",
             },
         ],
         render: (view) => view.Memo("scratch-chat-settings-page", look(view), () => settingsPage()),

@@ -7,9 +7,17 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 ### Added
 
 - A manual **Check for updates** row on the plugin settings page. One press compares the installed
-  version with the published `package.json`, reports whether it is the latest version, and offers a
-  link to the release when a newer one exists. Nothing is checked at startup and nothing is
-  installed automatically; an offline or failed check stays a neutral message.
+  version with the published `package.json`; a newer release can be downloaded (fixed
+  `scratch-chat.zip` plus `SHA256SUMS`), verified against the checksum, its manifest, duplicate or
+  oversized entries and the system tools it needs, and installed only after a confirmation that
+  names the version and the backup path. The current
+  folder is backed up first and restored if the installer fails; the row then asks the user to
+  restart OpenCode (Restart menu, or close and reopen it) and approve the trust prompt / select
+  Enable. The plugin never restarts or closes the app and never promises a reload or a silent
+  update; Windows is gated with a manual-install message until its PowerShell path is verified.
+- `scripts/pack.py --fixed-name` writes the versioned archive, the fixed `scratch-chat.zip` and
+  `SHA256SUMS` from the same bytes; the install scripts stay in the payload for the in-app
+  installer. The three-file release steps are in [docs/RELEASING.md](docs/RELEASING.md).
 - The `network` capability in `plugin.toml`. The host gates `Http.FetchAsync` behind it and
   installed plugins are default-deny.
 

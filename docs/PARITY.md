@@ -13,7 +13,7 @@ depend on that host and cannot be carried to another one.
 ## 1. How to read this document
 
 - Every text in section 3 comes from `locales/en.json` and `locales/es.json`; the key is what the
-  code passes to `I18n.T`. Both files carry the same 89 keys in the same order.
+  code passes to `I18n.T`. Both files carry the same 116 keys in the same order.
 - Icons (section 4) are host icon names, passed as strings to `ui.icon` or to a host spec.
 - Shortcuts (section 5) are defaults; the user can rebind them in Settings › Shortcuts.
 - Section 7 states when each action is visible.
@@ -95,19 +95,56 @@ Same key in both languages; no text is built in code except numbers and paths.
 | `settings.updates.check` | Check | Comprobar | Settings page: update row button |
 | `settings.updates.checking` | Checking… | Comprobando… | Settings page: update row description while the request is in flight |
 | `settings.updates.latest` | You have the latest version ({{version}}). | Ya tienes la última versión ({{version}}). | Settings page: update result when the published version is not newer |
-| `settings.updates.available` | Available {{version}} | Disponible {{version}} | Settings page: update result (and toast title) when a newer release exists |
-| `settings.updates.open` | View release | Ver la release | Settings page: release button; toast action |
+| `settings.updates.available` | Available {{version}} | Disponible {{version}} | Settings page: available state description |
+| `settings.updates.download` | Download {{version}} | Descargar {{version}} | Settings page: available primary button |
+| `settings.updates.notes` | Release notes | Notas de la versión | Settings page: available secondary link; also the release link on a gated platform |
+| `settings.updates.downloading` | Downloading {{version}}… | Descargando {{version}}… | Settings page: downloading progress |
+| `settings.updates.verifying` | Verifying the download… | Verificando la descarga… | Settings page: verification progress |
+| `settings.updates.ready` | Ready to install {{version}}. The installer replaces the plugin folder; a backup is saved at {{backup}}. Then restart OpenCode (Restart menu, or close and reopen it) and approve the trust prompt / select Enable. | Listo para instalar {{version}}. El instalador reemplaza la carpeta del plugin; antes se guarda una copia en {{backup}}. Después, reinicia OpenCode (menú Restart, o ciérralo y vuelve a abrirlo) y aprueba el aviso de confianza / pulsa Enable. | Settings page: ready confirmation, before Install |
+| `settings.updates.install` | Install {{version}} | Instalar {{version}} | Settings page: ready primary button |
+| `settings.updates.installing` | Installing {{version}}… | Instalando {{version}}… | Settings page: installing progress |
+| `settings.updates.done` | Installed {{version}}. Restart OpenCode (Restart menu, or close and reopen it) and approve the trust prompt / select Enable. | Instalado {{version}}. Reinicia OpenCode (menú Restart, o ciérralo y vuelve a abrirlo) y aprueba el aviso de confianza / pulsa Enable. | Settings page: done state |
+| `settings.updates.failed` | Update failed: {{reason}} | No se pudo actualizar: {{reason}} | Settings page: failed state |
+| `settings.updates.failedRestore` | The installation did not finish and the previous files could not be restored. A copy of the previous plugin is at {{backup}}. | La instalación no terminó y no se pudieron restaurar los archivos anteriores. Hay una copia del plugin anterior en {{backup}}. | Settings page: failed restore |
+| `settings.updates.platformGate` | Installing from the plugin isn't available on this platform yet. Open the release page and install it manually. | Instalar desde el plugin aún no está disponible en esta plataforma. Abre la página de la release e instálalo manualmente. | Settings page: Windows/other platform gate |
+| `settings.updates.reason.check` | the version check failed | la comprobación de versión falló | Failed state reason |
+| `settings.updates.reason.download` | the download failed | la descarga falló | Failed state reason |
+| `settings.updates.reason.deps` | missing system tools | faltan herramientas del sistema | Failed state reason |
+| `settings.updates.reason.checksum` | the SHA-256 checksum did not match | el SHA-256 no coincide | Failed state reason |
+| `settings.updates.reason.archive` | the archive is unsafe or corrupt | el archivo es inseguro o está dañado | Failed state reason |
+| `settings.updates.reason.duplicate` | the archive contains duplicate entries | el archivo contiene entradas duplicadas | Failed state reason |
+| `settings.updates.reason.tooLarge` | the archive is too large to install | el archivo es demasiado grande para instalarlo | Failed state reason |
+| `settings.updates.reason.manifest` | the package does not match the published version | el paquete no coincide con la versión publicada | Failed state reason |
+| `settings.updates.reason.payload` | the package is incomplete | el paquete está incompleto | Failed state reason |
+| `settings.updates.reason.unsupported` | installing from the plugin is not supported here | instalar desde el plugin no está disponible aquí | Failed state reason |
+| `settings.updates.reason.notInstalled` | the plugin is not installed in this profile | el plugin no está instalado en este perfil | Failed state reason |
+| `settings.updates.reason.backup` | the backup could not be created | no se pudo crear la copia de seguridad | Failed state reason |
+| `settings.updates.reason.install` | the installer failed; the previous files were restored | el instalador falló; se restauraron los archivos anteriores | Failed state reason |
+| `settings.updates.reason.restore` | the installer failed and the backup could not be restored | el instalador falló y no se pudo restaurar la copia | Failed state reason |
+| `settings.updates.reason.unexpected` | an unexpected error occurred | ocurrió un error inesperado | Failed state reason |
+| `settings.updates.reason.unknown` | an unexpected error occurred | ocurrió un error inesperado | Failed state reason |
 
 `settings.titlebarActions` is a manual override, off by default: hiding the items only in the
 sidebar layout is not possible with the supported API (see [LIMITATIONS](LIMITATIONS.md) §19).
 
-**Check for updates** is manual: nothing is requested at startup. One press sends a single `GET` to
-the repository's published `package.json` (5 s timeout); a newer three-part version shows
-`settings.updates.available` with a button and a toast action that open
-`https://github.com/javicordero/opencode-scratch-chat/releases/latest` in the browser. Equal or
-older published versions show `settings.updates.latest`; a pre-release is ignored. Offline, a
-non-2xx, an oversized body or an unparseable answer shows `errors.update.failed` in the normal
-description style (never red) and changes nothing else. No text promises an automatic install.
+**Check for updates** is manual and starts in idle: nothing is requested at startup. One press
+sends a single `GET` to the repository's published `package.json` (5 s timeout). Equal or older
+versions show `settings.updates.latest`; a pre-release is ignored. A newer three-part version shows
+`settings.updates.available` with `Download <version>` for the fixed zip
+`https://github.com/javicordero/opencode-scratch-chat/releases/latest/download/scratch-chat.zip`
+and a visible `Release notes` link to `/releases/tag/v<version>` (or `/releases/latest` when the
+version cannot be read). Downloading also fetches the fixed `SHA256SUMS`; a preflight reports
+missing system tools, the zip is hashed, its tree (including duplicate names and a 256 MiB
+uncompressed cap) and `plugin.toml` are checked, and only then `ready` appears. `ready` names the version and the
+backup path and offers `Install <version>` and `Cancel`; installing backs up the current folder and
+runs the included installer. `done` tells the user to restart OpenCode (Restart menu, or close and
+reopen it) and approve the trust prompt / select Enable; the plugin neither restarts the app nor
+promises a reload or a silent update. Offline, a non-2xx, a checksum
+mismatch, an unsafe/corrupt archive, a version mismatch or an installer failure shows
+`settings.updates.failed` with a reason in the normal description style (never red); a failed
+restore uses `settings.updates.failedRestore` and shows the backup path for manual recovery. Only
+`available` builds download/notes, only `ready` builds install/cancel; checking, up to date, failed
+and done build neither. Windows is gated with `settings.updates.platformGate` and the release link.
 
 ### 3.4 Start New Project dialog
 
@@ -151,7 +188,6 @@ description style (never red) and changes nothing else. No text promises an auto
 | `toast.adopted` | Moved into its own folder | Movido a su propia carpeta | Info toast after Convert moves a root conversation |
 | `toast.converted` | Converted to a project: {{name}} | Convertido en proyecto: {{name}} | Info toast after Convert copies a chat folder |
 | `toast.projectNoGit` | Project created without a Git repository | Proyecto creado sin repositorio Git | Info toast when a project is created but git init failed |
-| `settings.updates.available` | Available {{version}} | Disponible {{version}} | Default toast after a manual check finds a newer release; its action is `settings.updates.open` |
 
 ### 3.8 Errors
 
@@ -186,7 +222,8 @@ description style (never red) and changes nothing else. No text promises an auto
 | `errors.convert.sameFolder` | Choose a folder outside the scratch chat. | Elige una carpeta fuera del chat de pruebas. | Convert dialog: the source is not the root or a folder inside it, or the destination overlaps the root or the source (`convert.plan`) |
 | `errors.http.error` | The server refused the request. | El servidor rechazó la petición. | Dialog or toast: the server answered a non-2xx status (`sdk`) |
 | `errors.network.error` | The app could not reach its server. | La aplicación no pudo conectar con su servidor. | Dialog or toast: no response (`sdk`); also the fallback when a code has no copy |
-| `errors.update.failed` | Could not check for updates. | No se pudo comprobar. | Settings page: the manual update check failed (offline, non-2xx, oversized or unparseable body); shown neutrally, not as a red error |
+| `errors.update.failed` | Could not check for updates. | No se pudo comprobar. | Flow result code; the settings row shows `settings.updates.failed` and its reason instead |
+| `errors.update.busy` | An update is already running. | Ya hay una actualización en curso. | Flow result code for a second press while a phase is busy; not shown in the row |
 
 The dialogs turn a missing key into `errors.network.error` instead of printing the raw key.
 

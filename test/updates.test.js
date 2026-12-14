@@ -9,15 +9,20 @@ const path = require("node:path");
 const test = require("node:test");
 
 const {
+    DOWNLOAD_URL,
     LOCAL_VERSION,
     MAX_BODY_BYTES,
     PACKAGE_URL,
     RELEASES_URL,
+    RELEASE_TAG_BASE,
+    SUMS_URL,
     TIMEOUT_SECONDS,
+    availableLinks,
     checkLatest,
     compareVersions,
     isNewer,
     parseVersion,
+    releaseNotesUrl,
     utf8Length,
 } = require("../src/updates.js");
 
@@ -121,6 +126,64 @@ test("checkLatest sends exactly one bounded text GET", async function () {
     assert.strictEqual(PACKAGE_URL, "https://raw.githubusercontent.com/javicordero/opencode-scratch-chat/main/package.json");
     assert.strictEqual(RELEASES_URL, "https://github.com/javicordero/opencode-scratch-chat/releases/latest");
     assert.deepStrictEqual(res, { ok: true, value: { version: "2.2.0", available: true } });
+});
+
+// --- the links the settings row offers -------------------------------------
+
+test("the download link is the fixed latest asset, never a versioned path", function () {
+    assert.strictEqual(
+        DOWNLOAD_URL,
+        "https://github.com/javicordero/opencode-scratch-chat/releases/latest/download/scratch-chat.zip"
+    );
+    assert.ok(!/\/download\/v?\d/.test(DOWNLOAD_URL), "no version after /download/");
+    assert.ok(!/scratch-chat-\d/.test(DOWNLOAD_URL), "no version in the file name");
+    assert.strictEqual(
+        SUMS_URL,
+        "https://github.com/javicordero/opencode-scratch-chat/releases/latest/download/SHA256SUMS"
+    );
+    assert.ok(!/\/download\/v?\d/.test(SUMS_URL), "no version after /download/");
+});
+
+test("releaseNotesUrl points at the version tag when it is known", function () {
+    assert.strictEqual(RELEASE_TAG_BASE, "https://github.com/javicordero/opencode-scratch-chat/releases/tag/v");
+    assert.strictEqual(releaseNotesUrl("2.2.0"), RELEASE_TAG_BASE + "2.2.0");
+    assert.strictEqual(releaseNotesUrl(" 2.2.0 "), RELEASE_TAG_BASE + "2.2.0");
+    assert.strictEqual(releaseNotesUrl("2.2.0-beta.1"), RELEASE_TAG_BASE + "2.2.0-beta.1");
+    assert.strictEqual(releaseNotesUrl(""), RELEASES_URL);
+    assert.strictEqual(releaseNotesUrl("main"), RELEASES_URL);
+    assert.strictEqual(releaseNotesUrl(null), RELEASES_URL);
+});
+
+test("availableLinks offers download and notes only for an available result", function () {
+    assert.deepStrictEqual(availableLinks({ kind: "available", version: "2.2.0" }), {
+        version: "2.2.0",
+        download: DOWNLOAD_URL,
+        notes: RELEASE_TAG_BASE + "2.2.0",
+    });
+    for (const result of [
+        { kind: "latest", version: "2.1.0" },
+        { kind: "failed" },
+        { kind: "idle" },
+        null,
+        undefined,
+        "available",
+        { version: "2.2.0" },
+    ]) {
+        assert.strictEqual(availableLinks(result), null, String(result));
+    }
+});
+
+test("availableLinks falls back to the latest release page without a readable version", function () {
+    assert.deepStrictEqual(availableLinks({ kind: "available", version: "" }), {
+        version: "",
+        download: DOWNLOAD_URL,
+        notes: RELEASES_URL,
+    });
+    assert.deepStrictEqual(availableLinks({ kind: "available", version: "main" }), {
+        version: "main",
+        download: DOWNLOAD_URL,
+        notes: RELEASES_URL,
+    });
 });
 
 test("checkLatest answers the same version as not available", async function () {

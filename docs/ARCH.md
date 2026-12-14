@@ -35,7 +35,7 @@ background polling, no own database.
 | Relevant `App.Platform` values: `"windows" | "linux" | "web"` (`types/opencode.d.ts:10141`). | `init.js` reads it once and passes it to `paths.configurePlatform` and `createFs(Process, {platform})`; on both supported platforms nothing guesses the OS, and `web` keeps the defaults (no desktop process). |
 | `App.PluginDataDir()` = `<data>/plugin-data/<id>`; no home/AppData accessor exists. | Read the per-OS data folder once through `Process` and cache it: `%LOCALAPPDATA%` on Windows and `${XDG_DATA_HOME:-~/.local/share}` on Linux (§4.3). |
 | Sessions in subfolders of a root with `.git` share `projectID` and differ in `subpath`. | The sidebar section can group by `projectID` / by path prefix. |
-| `Http.FetchAsync` is default-deny for installed plugins without `network`: `check_service_capability` maps `Http`/`WebSocket` to `Capability::Network`, and `capabilities::allows` grants only what the manifest declares outside built-in/dev tiers (`packages/desktop/apps/desktop/src/plugin_host/services/mod.rs`, `packages/desktop/crates/opencode-plugin-runtime/src/capabilities.rs`). | The manifest declares `network`; the only HTTP call is the on-demand update check (§4.13), never at startup. |
+| `Http.FetchAsync` is default-deny for installed plugins without `network`: `check_service_capability` maps `Http`/`WebSocket` to `Capability::Network`, and `capabilities::allows` grants only what the manifest declares outside built-in/dev tiers (`packages/desktop/apps/desktop/src/plugin_host/services/mod.rs`, `packages/desktop/crates/opencode-plugin-runtime/src/capabilities.rs`). | The manifest declares `network`; the only HTTP calls are the on-demand update check and the verified download it starts (§4.13 and §4.14), never at startup. |
 
 ## 3. Data layout
 
@@ -72,6 +72,8 @@ src/titlebar.js    visibility of the titlebar items (pure, unit-tested)
 src/fs.js          filesystem through Process.RunAsync
 src/sdk.js         HTTP API wrappers through Server.RequestAsync
 src/updates.js     on-demand update check through Http
+src/update-io.js   Process-based download staging, hash, zip and install helpers
+src/update-flow.js the check -> download -> verify -> install state machine (unit-tested)
 src/state.js       settings + bookkeeping in Store.Value
 src/workspaces.js  scratch chat lifecycle
 src/projects.js    Start New Project
@@ -345,13 +347,16 @@ Surfaces:
   busy (`actions.canConvert`); `run` opens the convert dialog for that session and directory.
 - Settings page `settings` (`AddSettingsPage`): root path + Reveal + Change, the `initGit` switch,
   the `showTitlebarActions` switch (off by default), the new-chat and convert shortcuts read-only
-  rows, and `Check for updates`: one `ui.button` (`outline`, `small`) plus a `neutral` `View
-  release` button only while a newer release exists. Its description carries the outcome
-  (`settings.updates.latest`, `settings.updates.available`, `errors.update.failed`) with
-  `role: "alert"` once an answer has landed; the failed line is the neutral description style, not
-  `ERROR_LINE`, so an offline check paints nothing red. A double press is one request (`updates.busy`
-  is set before `task.spawn`), and the found release also arrives as a toast whose action opens
-  `/releases/latest` through `Toast.Show`; nothing is installed from here.
+  rows, and `Check for updates`: one row that renders the update flow's phase. Idle, up to date
+  and failed show only `Check`; `checking` disables it with a spinner. `available` adds `Download
+  <version>` (`contrast`) for the fixed `releases/latest/download/scratch-chat.zip` and a visible
+  `Release notes` (`ghost`) to `releases/tag/v<version>` (or `releases/latest` when unreadable).
+  `downloading`, `verifying` and `installing` show one disabled progress button; `ready` shows
+  `Install <version>` and `Cancel` plus the exact backup path in the description; `done` shows
+  only the install finished notice. Up to date, checking, failed and done never offer a download or
+  an install, and every phase guard refuses a second press. The row uses the neutral description
+  style even on failure, so an update never paints a red error line; `role: "alert"` announces
+  ready, done and failed. The flow never starts at load.
 - Dialogs `start-project` and `convert`: `ui.dialogHeader`, labeled `ui.field` (with
   `ctx.CreateEditor`), folder row with a `PickDirectoryAsync` button, the final
   path previewed in `text-weak`, a primary button and a cancel button. Errors render as
@@ -408,8 +413,10 @@ nothing is mounted, so the label keeps the full row; the chip's width appears on
 
 ```js
 LOCAL_VERSION = "2.1.0"
-PACKAGE_URL, RELEASES_URL, MAX_BODY_BYTES = 4096, TIMEOUT_SECONDS = 5
+PACKAGE_URL, DOWNLOAD_URL, SUMS_URL, RELEASES_URL, RELEASE_TAG_BASE
+MAX_BODY_BYTES = 4096, TIMEOUT_SECONDS = 5
 parseVersion(text) / compareVersions(a, b) / isNewer(remote, local) / utf8Length(text)
+releaseNotesUrl(version) / availableLinks(result) / checkLatest(Http)
 checkLatest(Http): Promise<Result<{version, available}>>
 ```
 
@@ -419,10 +426,51 @@ The installed version is a constant because the contract cannot read `plugin.tom
 `timeout: 5` and `responseType: "text"`. It answers `{ok:false, code:"update.failed"}` on a missing
 response, a non-2xx, a thrown request (offline/timeout), an empty body, a body over 4096 **bytes**,
 JSON that does not parse, or a version that is not three numeric parts. Comparison uses only
-`major.minor.patch`, and a remote pre-release never counts as newer. Nothing runs at load: the
-settings page's Check button is the only caller, so startup makes no network request.
+`major.minor.patch`, and a remote pre-release never counts as newer. `availableLinks` answers the
+fixed download and the versioned notes only for an `available` result; `latest`, `failed` and the
+idle state answer `null`. Nothing runs at load: the settings page's Check button is the only caller,
+so startup makes no network request.
 
-### 4.14 `src/actions.js` — pure
+### 4.14 `src/update-flow.js` and `src/update-io.js`
+
+```js
+createUpdateFlow({ Http, io, platform, now, changed }) -> {
+  state(): {phase, version, reason, backup},
+  check(), download(), install(), cancel()
+}
+createUpdateIo({ Process, App }) -> {
+  checkTools, prepareTemp, writeBytes, sha256, readText, listEntries, listSymlinks,
+  extract, findSymlinks, fileExists, dirExists, backup, restore, install,
+  pluginDataDir, dataDir, pluginDir, backupPath, uniqueBackupPath
+}
+```
+
+Phases: `idle -> checking -> uptodate | available -> downloading -> verifying -> ready ->
+installing -> done | failed`. `available` is the only phase with download/notes, `ready` the only
+one with install/cancel; `busy()` (checking, downloading, verifying, installing) rejects a second
+call. `download` first runs `checkTools` for `bash`, `base64`, `sha256sum`, `unzip`, `find`,
+`cp` and `mkdir` (missing ones are `failed(deps)`, before any request), then fetches the fixed zip
+and `SHA256SUMS` as bytes into `update/<version>-<random>`, writes them through `bash -c
+'base64 -d > "$1"'` on stdin, compares `sha256sum` with the `scratch-chat.zip` line, rejects
+`../`, absolute or backslash entries, duplicate names, an uncompressed tree over 256 MiB, symlink
+modes and staged symlinks, extracts with `unzip`, and requires root `plugin.toml` with
+`id = "scratch-chat"` and the remote version, plus `init.js`, `app.js`, `src/`, `locales/` and
+`scripts/install.sh`. Only then is `ready` set.
+
+`install` re-reads the staged `plugin.toml` (another window may have replaced the temp tree),
+backs up the current plugin folder to the unique `<PluginDataDir>/backups/<version>-<timestamp>`
+(or `-2`, `-3`… when it exists) with `cp -a`, verifies it exists, and runs the extracted installer
+with `--source <stage> --data <data> --force` and a 120 s timeout. `<data>` is
+`parentPath(parentPath(App.PluginDataDir()))`, so `RUNE_DIRS_ROOT` and the beta/stable profile
+follow the running app. A failed installer triggers one restore; if that also fails the phase is
+`failed(restore)`, keeps the backup path in the state and the UI shows it for manual recovery.
+Windows is gated before any download: `platform !== "linux"` shows the manual-install notice and
+the release link, because the PowerShell path is not verified live. The host exposes no public
+restart or close API, and the plugin does not simulate one (no self-kill/relaunch): `done` tells
+the user to restart OpenCode (Restart menu, or close and reopen it) and approve the new trust
+prompt / select Enable. Nothing runs at load.
+
+### 4.15 `src/actions.js` — pure
 
 ```js
 canConvert(session, root): boolean         // the root itself or a strict descendant; false when busy, without a directory or without a root
@@ -437,7 +485,7 @@ item: no setting gates it (`showActions` is gone) and the root conversation coun
 
 `command.*`, `sidebar.*`, `titlebar.*`, `home.*`, `dialog.project.*`, `dialog.convert.*`,
 `settings.*`, `common.*`, `toast.*`, `session.*`, `pill.*`, `errors.<code>`. Every error code in §4.1
-needs an `errors.<code>` entry in both locales; the two files hold 89 keys each and keep the same
+needs an `errors.<code>` entry in both locales; the two files hold 116 keys each and keep the same
 keys in the same order (`test/i18n.test.js`).
 
 ## 6. Invariants
@@ -470,6 +518,12 @@ keys in the same order (`test/i18n.test.js`).
 11. **No path in shell text.** A path is never spliced into a command string: Windows commands
     pass each token as its own argument to `cmd.exe`/`robocopy`, and POSIX commands are `sh -c`
     scripts that read the path from a positional parameter (`$1`).
+12. **Updates install only after verification and confirmation.** No network at load, no download
+    outside `available`, no installer outside `ready`; the zip and checksums are fixed-name assets,
+    the hash and tree are checked first, the current folder is backed up before the installer runs,
+    and the user is told to restart OpenCode and approve the new trust prompt. The host's absence
+    of a restart API is documented, not simulated. Windows stays gated until the PowerShell path
+    is verified.
 
 ## 7. File ownership
 
@@ -479,10 +533,10 @@ keys in the same order (`test/i18n.test.js`).
 | `src/paths.js`, `src/fs.js`, `src/state.js`, `src/workspaces.js` | worker core |
 | `src/sdk.js` | worker core |
 | `src/projects.js`, `src/convert.js` | worker flows |
-| `src/commands.js`, `src/ui.js`, `src/updates.js`, `locales/*` | worker ui |
+| `src/commands.js`, `src/ui.js`, `src/updates.js`, `src/update-flow.js`, `src/update-io.js`, `locales/*` | worker ui |
 | `test/*`, `docs/*`, `README.md`, `README.es.md`, `scripts/*` | worker docs |
 
-Install surfaces: `scripts/install.ps1` (Windows) and `scripts/install.sh` (Linux, same payload and destination guards) copy the runtime files to `<Data>/plugins/<id>`; `scripts/pack.ps1` builds the zip and ships both. `install.sh` needs LF endings, so a `.gitattributes` (none exists yet) must pin `*.sh eol=lf` when it is added.
+Install surfaces: `scripts/install.ps1` (Windows) and `scripts/install.sh` (Linux, same payload and destination guards) copy the runtime files to `<Data>/plugins/<id>`; `scripts/pack.ps1` builds the zip and ships both, and `scripts/pack.py --fixed-name` writes the versioned archive, the fixed `scratch-chat.zip` and `SHA256SUMS` the update flow downloads. `install.sh` needs LF endings, so a `.gitattributes` (none exists yet) must pin `*.sh eol=lf` when it is added. The release steps are in [RELEASING.md](RELEASING.md).
 
 ## 2b. Live findings register (evidence)
 

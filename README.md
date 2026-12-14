@@ -38,7 +38,7 @@ No switching tools. No copying prompts. No losing context.
 - **Convert to Project** — Turn a scratch chat into an independent project, keeping its files and conversation history.
 - **New Project** — Create a project, choose its location, initialize Git and start working without leaving OpenCode.
 - **Scratch Chats** — Keep your scratch conversations organized within a shared project group.
-- **Check for updates** — See from the plugin settings whether a newer release exists, with a link to it.
+- **Check for updates** — On Linux, check, download, verify and install a newer release from the plugin settings after confirming, with release notes and a backup.
 
 ## Installation
 
@@ -104,6 +104,7 @@ Scratch workspaces provide organizational separation, not a security sandbox.
 - [Installation](docs/INSTALL.md)
 - [Architecture](docs/ARCH.md)
 - [Limitations](docs/LIMITATIONS.md)
+- [Releasing](docs/RELEASING.md)
 - [Changelog](CHANGELOG.md)
 
 ## Author

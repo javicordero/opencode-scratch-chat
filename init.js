@@ -46,7 +46,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const projects = createProjects({ sdk, fs, state, Layout });
     const convert = createConvert({ sdk, fs, state, Sessions });
     const group = createGroup({ sdk, state, workspaces });
-    const ui = createUi(ctx, { workspaces, projects, convert, group, state, t, Changed });
+    const ui = createUi(ctx, { workspaces, projects, convert, group, state, t, Changed, platform });
 
     register(ctx, { workspaces, projects, convert, ui, state, t, group });
 

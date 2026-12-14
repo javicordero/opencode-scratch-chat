@@ -32,5 +32,6 @@ initialization via the server. `Workspace.PickDirectoryAsync` only selects a fol
   about the newer minor version. This is a loader check, not full support for 1.19.
 - Before release: on a 1.20 native install on Windows and Linux, approve the three capabilities,
   create a scratch session, check the group, convert it with a file and conversation history,
-  create a project, run **Check for updates** from the settings page (online and offline), and
-  verify settings after updating. See [installation](INSTALL.md).
+  create a project, run **Check for updates** from the settings page (online and offline, download
+  and install on Linux), verify the backup and the OpenCode restart/trust prompt, and verify settings
+  after updating. See [installation](INSTALL.md).

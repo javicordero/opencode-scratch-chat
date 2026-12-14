@@ -22,6 +22,8 @@ See [compatibility](COMPATIBILITY.md) for verification scope and migration notes
   `uninstall.ps1`, `validate.ps1`; they also run on PowerShell 7).
 - **Linux:** `bash` for `scripts/install.sh` (it uses bash arrays and process
   substitution, so `sh` is not enough).
+- **Linux in-app update:** `bash`, `base64`, `sha256sum`, `unzip`, `find`, `cp` and `mkdir` on
+  `PATH`. The update row reports them as missing system tools before downloading anything.
 - No administrator rights: everything stays in your own user folders.
 
 ## Where things live
@@ -101,6 +103,10 @@ unzip dist/scratch-chat-<version>.zip -d "$HOME/scratch-chat"
 bash scripts/install.sh --source "$HOME/scratch-chat"
 ```
 
+Each release also publishes the same archive as `scratch-chat.zip`, the fixed name the plugin's
+update row downloads:
+`https://github.com/javicordero/opencode-scratch-chat/releases/latest/download/scratch-chat.zip`.
+
 The script stops before copying anything when a file `plugin.toml` names is missing (often an
 old archive without `app.js`), and warns when `src/` or `locales/` is absent.
 
@@ -134,8 +140,8 @@ and stay.
 ## 4. The trust prompt
 
 OpenCode asks **Enable plugin "Scratch Chat"?** on first load. The contract 1.20 prompt lists
-`process` for local filesystem and Git operations, `network` for the manual update check and
-`server-write` for sessions and projects.
+`process` for local filesystem and Git operations, `network` for the manual update check and its
+verified download, and `server-write` for sessions and projects.
 
 - **Enable** saves the answer and runs the plugin. Consent is kept per plugin id and per file
   content: the app stores a SHA-256 of the plugin's files with the approval. A different
@@ -161,6 +167,17 @@ the plugin run, it does not confine the agent to a folder.
   changed.
 - The switch in **Settings > Extensions > Plugins** turns the plugin off and on without
   uninstalling.
+
+### Update from the plugin (Linux)
+
+**Settings > Scratch Chats > Check for updates** can install a newer release without leaving Rune:
+check, download the fixed `scratch-chat.zip` and `SHA256SUMS`, let the row verify the hash and the
+package, then confirm **Install**. The current plugin folder is copied to
+`<Data>/plugin-data/scratch-chat/backups/<version>-<timestamp>` first; the installer replaces only
+`<Data>/plugins/scratch-chat`. Afterwards restart OpenCode (the **Restart** menu, or close and reopen
+it) and approve the trust prompt again / select **Enable** (the files changed). The plugin has no
+public API to restart or close the app and does not simulate one. Windows is not enabled for this
+yet: the row links to the release page so the installer can be run manually as above.
 
 ## 6. Verify it loaded
 

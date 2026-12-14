@@ -13,16 +13,24 @@ the listing is printed, plugin.toml inside must match the source contract and ve
 and the entry set must be exactly the install set. The PowerShell harness
 (scripts/validate.ps1) is not run here; run it on Windows after packing.
 
-Usage: scripts/pack.py [--source DIR] [--output ZIP] [--skip-verify]
+A release publishes three files: the versioned archive, scratch-chat.zip (the fixed name
+the plugin's update check downloads from releases/latest), and SHA256SUMS with both hashes.
+Pass --fixed-name to write all three beside each other; the fixed file is a byte copy of the
+versioned one, and SHA256SUMS is written in the format `sha256sum -c` reads.
 
-  --source DIR  Repository root. Defaults to the parent folder of this script.
-  --output ZIP  Archive path. Defaults to <source>/dist/scratch-chat-<version>.zip.
-  --skip-verify Only build: do not list or check the archive.
+Usage: scripts/pack.py [--source DIR] [--output ZIP] [--skip-verify] [--fixed-name]
+
+  --source DIR   Repository root. Defaults to the parent folder of this script.
+  --output ZIP   Archive path. Defaults to <source>/dist/scratch-chat-<version>.zip.
+  --skip-verify  Only build: do not list or check the archive.
+  --fixed-name   Also write scratch-chat.zip and SHA256SUMS beside the archive.
 """
 
 import argparse
+import hashlib
 import os
 import re
+import shutil
 import sys
 import zipfile
 from pathlib import Path
@@ -110,6 +118,14 @@ def write_zip(source, output, names):
             archive.writestr(info, (source / name).read_bytes())
 
 
+def sha256(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def verify(source, output, expected, version, contract):
     say("Verify - listing")
     with zipfile.ZipFile(output) as archive:
@@ -163,6 +179,11 @@ def main():
     parser.add_argument(
         "--skip-verify", action="store_true", help="only build: no listing, no checks"
     )
+    parser.add_argument(
+        "--fixed-name",
+        action="store_true",
+        help="also write scratch-chat.zip beside the archive, for releases/latest",
+    )
     args = parser.parse_args()
 
     here = Path(__file__).resolve().parent
@@ -198,12 +219,35 @@ def main():
     if args.skip_verify:
         say("")
         say("  --skip-verify: no listing, no checks.")
-        return 0
+    else:
+        say("")
+        verify(source, output, names, version, contract)
+
+    fixed = None
+    if args.fixed_name:
+        candidate = output.with_name("scratch-chat.zip")
+        if candidate.resolve() != output.resolve():
+            shutil.copyfile(output, candidate)
+            fixed = candidate
+        else:
+            fixed = output
+        say("")
+        assets = [output] if fixed == output else [output, fixed]
+        sums = []
+        for asset in assets:
+            digest = sha256(asset)
+            sums.append(digest + "  " + asset.name)
+            say("  sha256 " + digest + "  " + str(asset))
+        if fixed != output and sums[0].split("  ")[0] != sums[1].split("  ")[0]:
+            die("the fixed-name archive differs from the versioned one.")
+        sums_path = output.with_name("SHA256SUMS")
+        sums_path.write_text("\n".join(sums) + "\n", encoding="utf-8")
+        say("  sums   " + str(sums_path))
 
     say("")
-    verify(source, output, names, version, contract)
-    say("")
     say("  done: " + str(output))
+    if fixed is not None and fixed != output:
+        say("  fixed: " + str(fixed))
     return 0
 
 

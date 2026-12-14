@@ -8,7 +8,12 @@
 
 const LOCAL_VERSION = "2.1.0";
 const PACKAGE_URL = "https://raw.githubusercontent.com/javicordero/opencode-scratch-chat/main/package.json";
+// The fixed-name asset every release publishes next to the versioned zip. GitHub resolves
+// /releases/latest/download/<asset> against the newest non-prerelease release.
+const DOWNLOAD_URL = "https://github.com/javicordero/opencode-scratch-chat/releases/latest/download/scratch-chat.zip";
+const SUMS_URL = "https://github.com/javicordero/opencode-scratch-chat/releases/latest/download/SHA256SUMS";
 const RELEASES_URL = "https://github.com/javicordero/opencode-scratch-chat/releases/latest";
+const RELEASE_TAG_BASE = "https://github.com/javicordero/opencode-scratch-chat/releases/tag/v";
 const MAX_BODY_BYTES = 4096;
 const TIMEOUT_SECONDS = 5;
 
@@ -43,6 +48,25 @@ function compareVersions(left, right) {
         }
     }
     return 0;
+}
+
+// The notes for one release, or the latest release page when the version is not readable.
+function releaseNotesUrl(version) {
+    const text = typeof version === "string" ? version.trim() : "";
+    return parseVersion(text) ? RELEASE_TAG_BASE + text : RELEASES_URL;
+}
+
+// The links the settings row offers: only while a newer release is on screen. "Up to date" and a
+// failed check answer null, so no download or notes button is built for them.
+function availableLinks(result) {
+    if (!result || typeof result !== "object" || result.kind !== "available") {
+        return null;
+    }
+    return {
+        version: typeof result.version === "string" ? result.version.trim() : "",
+        download: DOWNLOAD_URL,
+        notes: releaseNotesUrl(result.version),
+    };
 }
 
 // A pre-release on the remote side is ignored: only a published release counts as an update.
@@ -122,12 +146,17 @@ async function checkLatest(Http) {
 module.exports = {
     LOCAL_VERSION: LOCAL_VERSION,
     PACKAGE_URL: PACKAGE_URL,
+    DOWNLOAD_URL: DOWNLOAD_URL,
+    SUMS_URL: SUMS_URL,
     RELEASES_URL: RELEASES_URL,
+    RELEASE_TAG_BASE: RELEASE_TAG_BASE,
     MAX_BODY_BYTES: MAX_BODY_BYTES,
     TIMEOUT_SECONDS: TIMEOUT_SECONDS,
     parseVersion: parseVersion,
     compareVersions: compareVersions,
     isNewer: isNewer,
+    releaseNotesUrl: releaseNotesUrl,
+    availableLinks: availableLinks,
     utf8Length: utf8Length,
     checkLatest: checkLatest,
 };
