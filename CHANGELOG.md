@@ -4,6 +4,18 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-14
+
+### Changed
+
+- Documentation only: `chmod` is listed among the tools the Linux in-app update requires, and
+  the compatibility comment in `plugin.toml` with the matching notes now state that the update
+  flow is verified live on Linux (2.0.0 -> 2.1.0 and 2.1.1) and not yet tested live on Windows.
+- Version 2.1.2 in `plugin.toml`, `package.json`, `package-lock.json`, the README badges and
+  `src/updates.js` (`LOCAL_VERSION`).
+
+No functional changes.
+
 ## [2.1.1] - 2026-12-14
 
 ### Fixed

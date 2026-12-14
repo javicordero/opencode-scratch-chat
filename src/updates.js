@@ -6,7 +6,7 @@
 
 "use strict";
 
-const LOCAL_VERSION = "2.1.1";
+const LOCAL_VERSION = "2.1.2";
 const PACKAGE_URL = "https://raw.githubusercontent.com/javicordero/opencode-scratch-chat/main/package.json";
 // The fixed-name asset every release publishes next to the versioned zip. GitHub resolves
 // /releases/latest/download/<asset> against the newest non-prerelease release.

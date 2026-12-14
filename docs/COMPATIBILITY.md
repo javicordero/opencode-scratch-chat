@@ -30,6 +30,9 @@ initialization via the server. `Workspace.PickDirectoryAsync` only selects a fol
 - Linux: the official dev AppImage (dev-610, host contract 1.19) loads the staged plugin in
   headless mode, including all four commands and the sidebar section. Older hosts may warn
   about the newer minor version. This is a loader check, not full support for 1.19.
+- Linux: verified live for the in-app update flow (2.0.0 -> 2.1.0 and 2.1.1): download,
+  hash and package verification, install with its backup, restart and trust approval. That
+  flow is not yet tested live on Windows, where the row links to the release page.
 - Before release: on a 1.20 native install on Windows and Linux, approve the three capabilities,
   create a scratch session, check the group, convert it with a file and conversation history,
   create a project, run **Check for updates** from the settings page (online and offline, download

@@ -22,8 +22,8 @@ See [compatibility](COMPATIBILITY.md) for verification scope and migration notes
   `uninstall.ps1`, `validate.ps1`; they also run on PowerShell 7).
 - **Linux:** `bash` for `scripts/install.sh` (it uses bash arrays and process
   substitution, so `sh` is not enough).
-- **Linux in-app update:** `bash`, `base64`, `sha256sum`, `unzip`, `find`, `cp` and `mkdir` on
-  `PATH`. The update row reports them as missing system tools before downloading anything.
+- **Linux in-app update:** `bash`, `base64`, `sha256sum`, `unzip`, `find`, `cp`, `mkdir` and
+  `chmod` on `PATH`. The update row reports them as missing system tools before downloading anything.
 - No administrator rights: everything stays in your own user folders.
 
 ## Where things live
@@ -181,7 +181,7 @@ yet: the row links to the release page so the installer can be run manually as a
 
 ## 6. Verify it loaded
 
-1. **Settings > Extensions > Plugins**: "Scratch Chat 2.1.1" is listed, enabled, with no error.
+1. **Settings > Extensions > Plugins**: "Scratch Chat 2.1.2" is listed, enabled, with no error.
 2. **Command palette**, group **Scratch Chats**: *New scratch chat*, *Start New Project*,
    *Convert to Project* and *Scratch Chat Settings*.
 3. **Sidebar**: *New scratch session* and *New project* below the native actions.
@@ -238,7 +238,7 @@ lose them. Restart Rune afterwards.
 | New scratch session does nothing, or the root has no repository | `git` is not on `PATH` | install git, make sure it resolves in a new terminal, restart Rune |
 | The root cannot be created | the OS's local app data folder is not writable | change the root in the plugin's settings page to a folder you own |
 | Linux: the plugin installs somewhere unexpected | `XDG_DATA_HOME` is relative | set it to an absolute path (or unset it) and rerun `install.sh` |
-| Linux: the plugin fails to load or a file action errors | the platform is supported in code but not yet validated | note the error from Settings > Extensions > Plugins; the POSIX file layer is the first suspect |
+| Linux: the plugin fails to load or a file action errors | a bug in the POSIX file layer (in-app updates are verified live; the rest is less exercised) | note the error from Settings > Extensions > Plugins; the POSIX file layer is the first suspect |
 
 ## 9. Verification harness (Windows)
 

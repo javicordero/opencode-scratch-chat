@@ -7,7 +7,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-242424?style=flat-square&labelColor=161616"></a>
   <a href="docs/INSTALL.md"><img alt="Platforms: Windows and Linux" src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux-242424?style=flat-square&labelColor=161616"></a>
-  <a href="plugin.toml"><img alt="Version 2.1.1" src="https://img.shields.io/badge/version-2.1.1-242424?style=flat-square&labelColor=161616"></a>
+  <a href="plugin.toml"><img alt="Version 2.1.2" src="https://img.shields.io/badge/version-2.1.2-242424?style=flat-square&labelColor=161616"></a>
   <a href="plugin.toml"><img alt="Plugin contract 1.20" src="https://img.shields.io/badge/contract-1.20-242424?style=flat-square&labelColor=161616"></a>
   <a href="https://x.com/javicordero_dev"><img alt="X: @javicordero_dev" src="https://img.shields.io/badge/X-@javicordero__dev-000000?style=flat-square&logo=x&logoColor=white"></a>
 </p>
