@@ -382,6 +382,9 @@ function createUi(ctx, deps) {
             if (current.reason === "restore" && current.backup) {
                 return t("settings.updates.failedRestore", { backup: current.backup });
             }
+            if (current.reason === "install" && current.backup) {
+                return t("settings.updates.failedInstall", { backup: current.backup });
+            }
             return t("settings.updates.failed", { reason: reasonText(current.reason) });
         }
         return t("settings.updates.description");

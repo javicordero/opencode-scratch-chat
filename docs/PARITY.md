@@ -13,7 +13,7 @@ depend on that host and cannot be carried to another one.
 ## 1. How to read this document
 
 - Every text in section 3 comes from `locales/en.json` and `locales/es.json`; the key is what the
-  code passes to `I18n.T`. Both files carry the same 116 keys in the same order.
+  code passes to `I18n.T`. Both files carry the same 117 keys in the same order.
 - Icons (section 4) are host icon names, passed as strings to `ui.icon` or to a host spec.
 - Shortcuts (section 5) are defaults; the user can rebind them in Settings › Shortcuts.
 - Section 7 states when each action is visible.
@@ -106,6 +106,7 @@ Same key in both languages; no text is built in code except numbers and paths.
 | `settings.updates.done` | Installed {{version}}. Restart OpenCode (Restart menu, or close and reopen it) and approve the trust prompt / select Enable. | Instalado {{version}}. Reinicia OpenCode (menú Restart, o ciérralo y vuelve a abrirlo) y aprueba el aviso de confianza / pulsa Enable. | Settings page: done state |
 | `settings.updates.failed` | Update failed: {{reason}} | No se pudo actualizar: {{reason}} | Settings page: failed state |
 | `settings.updates.failedRestore` | The installation did not finish and the previous files could not be restored. A copy of the previous plugin is at {{backup}}. | La instalación no terminó y no se pudieron restaurar los archivos anteriores. Hay una copia del plugin anterior en {{backup}}. | Settings page: failed restore |
+| `settings.updates.failedInstall` | Update failed and the previous files were restored. A copy of the previous plugin is at {{backup}}. | La actualización falló y se restauraron los archivos anteriores. Hay una copia del plugin anterior en {{backup}}. | Settings page: failed install, after a successful restore |
 | `settings.updates.platformGate` | Installing from the plugin isn't available on this platform yet. Open the release page and install it manually. | Instalar desde el plugin aún no está disponible en esta plataforma. Abre la página de la release e instálalo manualmente. | Settings page: Windows/other platform gate |
 | `settings.updates.reason.check` | the version check failed | la comprobación de versión falló | Failed state reason |
 | `settings.updates.reason.download` | the download failed | la descarga falló | Failed state reason |
@@ -142,7 +143,8 @@ reopen it) and approve the trust prompt / select Enable; the plugin neither rest
 promises a reload or a silent update. Offline, a non-2xx, a checksum
 mismatch, an unsafe/corrupt archive, a version mismatch or an installer failure shows
 `settings.updates.failed` with a reason in the normal description style (never red); a failed
-restore uses `settings.updates.failedRestore` and shows the backup path for manual recovery. Only
+installer whose restore succeeded uses `settings.updates.failedInstall`, and a failed restore uses
+`settings.updates.failedRestore`; both show the backup path for manual recovery. Only
 `available` builds download/notes, only `ready` builds install/cancel; checking, up to date, failed
 and done build neither. Windows is gated with `settings.updates.platformGate` and the release link.
 

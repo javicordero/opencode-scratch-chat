@@ -446,9 +446,12 @@ test("install: a failed installer restores the backup", async function () {
             },
         },
     });
+    const shown = built.flow.state().backup;
+    assert.strictEqual(shown, "/data/plugin-data/scratch-chat/backups/2.2.0-1000");
     const result = await built.flow.install();
     assert.strictEqual(result.ok, false);
     assert.strictEqual(built.flow.state().reason, "install");
+    assert.strictEqual(built.flow.state().backup, shown);
     assert.ok(built.io.calls.some((call) => call[0] === "restore"));
 });
 

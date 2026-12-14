@@ -110,7 +110,7 @@ function createUpdateIo({ Process, App }) {
 
     // The tools every Linux update step calls; a missing one is a clear failure before any network.
     async function checkTools() {
-        const tools = ["bash", "base64", "sha256sum", "unzip", "find", "cp", "mkdir"];
+        const tools = ["bash", "base64", "sha256sum", "unzip", "find", "cp", "mkdir", "chmod"];
         const result = await run(
             "bash",
             [
@@ -326,6 +326,13 @@ function createUpdateIo({ Process, App }) {
     async function restore(pluginPath, backupPathValue) {
         if (!usable(pluginPath) || !usable(backupPathValue)) {
             return fail("unusable path");
+        }
+        // A 555 folder with 444 files makes rm -rf delete the writable subtrees and then fail on
+        // the rest, leaving a half-removed plugin. Make the tree owner-writable first, or leave it
+        // exactly as it is; the backup's cp -a restores the original modes.
+        const writable = await run("chmod", ["-R", "u+rwX", pluginPath], { timeout: 60 });
+        if (!writable || writable.ok !== true) {
+            return fail("restore writable failed");
         }
         const removed = await removeTree(pluginPath);
         if (removed.ok !== true) {

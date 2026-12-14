@@ -330,7 +330,7 @@ function createUpdateFlow({ Http, io, platform, now, changed }) {
             restored = null;
         }
         return restored && restored.ok !== false
-            ? fail("install")
+            ? fail("install", job.backup)
             : fail("restore", job.backup);
     }
 

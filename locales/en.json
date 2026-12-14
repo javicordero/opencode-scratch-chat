@@ -98,6 +98,7 @@
   "settings.updates.done": "Installed {{version}}. Restart OpenCode (Restart menu, or close and reopen it) and approve the trust prompt / select Enable.",
   "settings.updates.failed": "Update failed: {{reason}}",
   "settings.updates.failedRestore": "The installation did not finish and the previous files could not be restored. A copy of the previous plugin is at {{backup}}.",
+  "settings.updates.failedInstall": "Update failed and the previous files were restored. A copy of the previous plugin is at {{backup}}.",
   "settings.updates.platformGate": "Installing from the plugin isn't available on this platform yet. Open the release page and install it manually.",
   "settings.updates.reason.check": "the version check failed",
   "settings.updates.reason.download": "the download failed",

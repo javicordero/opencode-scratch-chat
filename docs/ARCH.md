@@ -449,8 +449,8 @@ Phases: `idle -> checking -> uptodate | available -> downloading -> verifying ->
 installing -> done | failed`. `available` is the only phase with download/notes, `ready` the only
 one with install/cancel; `busy()` (checking, downloading, verifying, installing) rejects a second
 call. `download` first runs `checkTools` for `bash`, `base64`, `sha256sum`, `unzip`, `find`,
-`cp` and `mkdir` (missing ones are `failed(deps)`, before any request), then fetches the fixed zip
-and `SHA256SUMS` as bytes into `update/<version>-<random>`, writes them through `bash -c
+`cp`, `mkdir` and `chmod` (missing ones are `failed(deps)`, before any request), then fetches the
+fixed zip and `SHA256SUMS` as bytes into `update/<version>-<random>`, writes them through `bash -c
 'base64 -d > "$1"'` on stdin, compares `sha256sum` with the `scratch-chat.zip` line, rejects
 `../`, absolute or backslash entries, duplicate names, an uncompressed tree over 256 MiB, symlink
 modes and staged symlinks, extracts with `unzip`, and requires root `plugin.toml` with
@@ -462,8 +462,11 @@ backs up the current plugin folder to the unique `<PluginDataDir>/backups/<versi
 (or `-2`, `-3`… when it exists) with `cp -a`, verifies it exists, and runs the extracted installer
 with `--source <stage> --data <data> --force` and a 120 s timeout. `<data>` is
 `parentPath(parentPath(App.PluginDataDir()))`, so `RUNE_DIRS_ROOT` and the beta/stable profile
-follow the running app. A failed installer triggers one restore; if that also fails the phase is
-`failed(restore)`, keeps the backup path in the state and the UI shows it for manual recovery.
+follow the running app. A failed installer triggers one restore, and the backup path stays in the
+state so the UI shows it for both `failed(install)` (the restore succeeded) and `failed(restore)`
+(the restore failed), for manual recovery. Restore first makes the plugin tree owner-writable with
+`chmod -R u+rwX` and aborts without deleting when that fails, so a read-only tree is never
+half-removed; the backup's `cp -a` then restores the original modes.
 Windows is gated before any download: `platform !== "linux"` shows the manual-install notice and
 the release link, because the PowerShell path is not verified live. The host exposes no public
 restart or close API, and the plugin does not simulate one (no self-kill/relaunch): `done` tells
@@ -485,7 +488,7 @@ item: no setting gates it (`showActions` is gone) and the root conversation coun
 
 `command.*`, `sidebar.*`, `titlebar.*`, `home.*`, `dialog.project.*`, `dialog.convert.*`,
 `settings.*`, `common.*`, `toast.*`, `session.*`, `pill.*`, `errors.<code>`. Every error code in §4.1
-needs an `errors.<code>` entry in both locales; the two files hold 116 keys each and keep the same
+needs an `errors.<code>` entry in both locales; the two files hold 117 keys each and keep the same
 keys in the same order (`test/i18n.test.js`).
 
 ## 6. Invariants

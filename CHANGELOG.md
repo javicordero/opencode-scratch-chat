@@ -2,6 +2,15 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/);
 
+## [Unreleased]
+
+### Fixed
+
+- After an installer failure whose restore succeeded, the failed row now keeps and shows the backup
+  path the ready row promised, instead of leaving the copy under `<PluginDataDir>/backups/`
+  orphaned. Restore now makes the plugin tree owner-writable (`chmod -R u+rwX`) before removing it
+  and aborts untouched when that fails, so a read-only plugin folder is no longer half-deleted.
+
 ## [2.1.0] - 2026-12-14
 
 ### Added
