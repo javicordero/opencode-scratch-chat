@@ -28,7 +28,9 @@ De esta necesidad nace Scratch Chat. Inicia una conversación sin necesidad de t
 
 Sin cambiar de herramienta. Sin copiar prompts. Sin perder el contexto.
 
-![Scratch Chat demo](docs/media/scratch-chat-rune-teaser.gif)
+![Demostración de Scratch Chat](docs/media/scratch-chat-demo.gif)
+
+<p align="center"><sub><a href="docs/media/scratch-chat-demo.mp4">Ver la demostración de 15 segundos con sonido (MP4)</a></sub></p>
 
 ## Características
 

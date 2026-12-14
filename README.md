@@ -28,7 +28,9 @@ That's why I built Scratch Chat. Start a conversation without a project, explore
 
 No switching tools. No copying prompts. No losing context.
 
-![Scratch Chat demo](docs/media/scratch-chat-rune-teaser.gif)
+![Scratch Chat demo](docs/media/scratch-chat-demo.gif)
+
+<p align="center"><sub><a href="docs/media/scratch-chat-demo.mp4">Watch the 15-second demo with sound (MP4)</a></sub></p>
 
 ## Features
 
