@@ -1,7 +1,7 @@
 #:schema ./types/plugin.schema.json
 id = "scratch-chat"
 name = "Scratch Chat"
-version = "2.1.0"
+version = "2.1.1"
 contract = "1.20"
 capabilities = ["process", "network", "server-write"]
 description = "One click to a private scratch conversation: a folder of its own under a single Scratch Chats project, and one click to promote it into a real project"

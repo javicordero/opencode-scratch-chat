@@ -181,7 +181,7 @@ yet: the row links to the release page so the installer can be run manually as a
 
 ## 6. Verify it loaded
 
-1. **Settings > Extensions > Plugins**: "Scratch Chat 2.1.0" is listed, enabled, with no error.
+1. **Settings > Extensions > Plugins**: "Scratch Chat 2.1.1" is listed, enabled, with no error.
 2. **Command palette**, group **Scratch Chats**: *New scratch chat*, *Start New Project*,
    *Convert to Project* and *Scratch Chat Settings*.
 3. **Sidebar**: *New scratch session* and *New project* below the native actions.

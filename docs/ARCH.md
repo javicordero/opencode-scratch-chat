@@ -412,7 +412,7 @@ nothing is mounted, so the label keeps the full row; the chip's width appears on
 ### 4.13 `src/updates.js` — pure + `Http`
 
 ```js
-LOCAL_VERSION = "2.1.0"
+LOCAL_VERSION = "2.1.1"
 PACKAGE_URL, DOWNLOAD_URL, SUMS_URL, RELEASES_URL, RELEASE_TAG_BASE
 MAX_BODY_BYTES = 4096, TIMEOUT_SECONDS = 5
 parseVersion(text) / compareVersions(a, b) / isNewer(remote, local) / utf8Length(text)

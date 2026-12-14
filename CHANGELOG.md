@@ -4,12 +4,22 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-14
+
 ### Fixed
 
 - After an installer failure whose restore succeeded, the failed row now keeps and shows the backup
   path the ready row promised, instead of leaving the copy under `<PluginDataDir>/backups/`
-  orphaned. Restore now makes the plugin tree owner-writable (`chmod -R u+rwX`) before removing it
-  and aborts untouched when that fails, so a read-only plugin folder is no longer half-deleted.
+  orphaned.
+- Restore now makes the plugin tree owner-writable (`chmod -R u+rwX`) before removing it, and
+  aborts untouched when that fails: a read-only plugin folder is no longer half-deleted or left
+  with an empty `src/` or `locales/`. The backup's `cp -a` then restores the complete tree and
+  its original modes.
+
+### Changed
+
+- Version 2.1.1 in `plugin.toml`, `package.json` and the README badges. The installed version is a
+  constant in `src/updates.js`; a test keeps it in step with the manifest and the package.
 
 ## [2.1.0] - 2026-12-14
 

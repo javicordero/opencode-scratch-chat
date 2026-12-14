@@ -6,7 +6,7 @@
 
 "use strict";
 
-const LOCAL_VERSION = "2.1.0";
+const LOCAL_VERSION = "2.1.1";
 const PACKAGE_URL = "https://raw.githubusercontent.com/javicordero/opencode-scratch-chat/main/package.json";
 // The fixed-name asset every release publishes next to the versioned zip. GitHub resolves
 // /releases/latest/download/<asset> against the newest non-prerelease release.
@@ -17,7 +17,7 @@ const RELEASE_TAG_BASE = "https://github.com/javicordero/opencode-scratch-chat/r
 const MAX_BODY_BYTES = 4096;
 const TIMEOUT_SECONDS = 5;
 
-// "2.1.0" -> {major, minor, patch, prerelease}; null for anything that is not 3 numeric parts
+// "2.1.1" -> {major, minor, patch, prerelease}; null for anything that is not 3 numeric parts
 // with an optional pre-release/build suffix. Build metadata never changes the ordering.
 function parseVersion(text) {
     if (typeof text !== "string") {
