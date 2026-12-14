@@ -368,7 +368,7 @@ Write-Host "  done."
 Write-Host ""
 Write-Host "Next: OpenCode Desktop asks once before it loads an installed plugin."
 Write-Host '  - The card reads: Enable plugin "Scratch Chat"?'
-Write-Host "  - Review process (local programs) and server-write (sessions and projects)."
+Write-Host "  - Review process (local programs), network (update check) and server-write (sessions and projects)."
 Write-Host "  - Choose Enable. 'Not now' skips it for this launch; it asks again next launch, and you can"
 Write-Host "    enable it later in Settings > Extensions > Plugins."
 Write-Host "  - Consent is keyed to the SHA-256 of the plugin's files: a different version, or any edit,"

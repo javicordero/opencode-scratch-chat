@@ -1,0 +1,133 @@
+// The on-demand update check: one GET of the published package.json, never on startup.
+// The installed version is a constant here because the plugin contract exposes no way to read
+// plugin.toml; test/updates.test.js crosses it with plugin.toml and package.json so the three
+// cannot drift. Semver is compared on its three numeric parts, and a pre-release never counts as
+// newer (the published release feed is what a user can install).
+
+"use strict";
+
+const LOCAL_VERSION = "2.1.0";
+const PACKAGE_URL = "https://raw.githubusercontent.com/javicordero/opencode-scratch-chat/main/package.json";
+const RELEASES_URL = "https://github.com/javicordero/opencode-scratch-chat/releases/latest";
+const MAX_BODY_BYTES = 4096;
+const TIMEOUT_SECONDS = 5;
+
+// "2.1.0" -> {major, minor, patch, prerelease}; null for anything that is not 3 numeric parts
+// with an optional pre-release/build suffix. Build metadata never changes the ordering.
+function parseVersion(text) {
+    if (typeof text !== "string") {
+        return null;
+    }
+    const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(text.trim());
+    if (!match) {
+        return null;
+    }
+    return {
+        major: Number(match[1]),
+        minor: Number(match[2]),
+        patch: Number(match[3]),
+        prerelease: typeof match[4] === "string" && match[4] !== "",
+    };
+}
+
+// -1, 0 or 1; null when either side is not a version.
+function compareVersions(left, right) {
+    const a = parseVersion(left);
+    const b = parseVersion(right);
+    if (!a || !b) {
+        return null;
+    }
+    for (const part of ["major", "minor", "patch"]) {
+        if (a[part] !== b[part]) {
+            return a[part] < b[part] ? -1 : 1;
+        }
+    }
+    return 0;
+}
+
+// A pre-release on the remote side is ignored: only a published release counts as an update.
+function isNewer(remote, local) {
+    const parsed = parseVersion(remote);
+    if (!parsed || parsed.prerelease) {
+        return false;
+    }
+    const comparison = compareVersions(remote, local);
+    return comparison !== null && comparison > 0;
+}
+
+// The body cap is in bytes, not UTF-16 code units: a short string of 4-byte characters must not
+// slip past it.
+function utf8Length(text) {
+    let bytes = 0;
+    for (let i = 0; i < text.length; i += 1) {
+        const code = text.charCodeAt(i);
+        if (code < 0x80) {
+            bytes += 1;
+        } else if (code < 0x800) {
+            bytes += 2;
+        } else if (code >= 0xd800 && code <= 0xdbff) {
+            bytes += 4;
+            i += 1;
+        } else {
+            bytes += 3;
+        }
+    }
+    return bytes;
+}
+
+function failed() {
+    return { ok: false, code: "update.failed", detail: "" };
+}
+
+async function checkLatest(Http) {
+    let response = null;
+    try {
+        response = await Http.FetchAsync({
+            url: PACKAGE_URL,
+            method: "GET",
+            timeout: TIMEOUT_SECONDS,
+            responseType: "text",
+        });
+    } catch (e) {
+        return failed();
+    }
+    if (!response || response.ok !== true) {
+        return failed();
+    }
+    const text = typeof response.text === "string" ? response.text : "";
+    // A UTF-16 length never exceeds the UTF-8 bytes, so an oversized string skips the full scan;
+    // the byte count still decides a body whose characters fit but whose encoding does not.
+    if (text === "" || text.length > MAX_BODY_BYTES || utf8Length(text) > MAX_BODY_BYTES) {
+        return failed();
+    }
+    let data = null;
+    try {
+        data = JSON.parse(text);
+    } catch (e) {
+        return failed();
+    }
+    const version = data && typeof data.version === "string" ? data.version.trim() : "";
+    if (!parseVersion(version)) {
+        return failed();
+    }
+    return {
+        ok: true,
+        value: {
+            version: version,
+            available: isNewer(version, LOCAL_VERSION),
+        },
+    };
+}
+
+module.exports = {
+    LOCAL_VERSION: LOCAL_VERSION,
+    PACKAGE_URL: PACKAGE_URL,
+    RELEASES_URL: RELEASES_URL,
+    MAX_BODY_BYTES: MAX_BODY_BYTES,
+    TIMEOUT_SECONDS: TIMEOUT_SECONDS,
+    parseVersion: parseVersion,
+    compareVersions: compareVersions,
+    isNewer: isNewer,
+    utf8Length: utf8Length,
+    checkLatest: checkLatest,
+};

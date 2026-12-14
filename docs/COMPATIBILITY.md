@@ -1,4 +1,4 @@
-# Scratch Chat 2.0 — native OpenCode Desktop
+# Scratch Chat 2.1 — native OpenCode Desktop
 
 The target is [OpenCode Desktop](https://github.com/anomalyco/opencode/tree/52e68df38925cdf256a8ede4ee7786d0d72c983d/packages/desktop),
 contract **1.20**. `types/` mirrors `plugins/opencode.d.ts`, `plugins/types/{plugin,ui}.d.ts`
@@ -9,9 +9,11 @@ platform global for tests. TypeScript is development-only.
 
 The [host policy](https://github.com/anomalyco/opencode/blob/52e68df38925cdf256a8ede4ee7786d0d72c983d/packages/desktop/crates/opencode-plugin-runtime/src/capabilities.rs)
 requires explicit privileges for installed plugins. `process` allows local programs for
-filesystem operations and Git. `server-write` permits session creation and moves, project
-renames and Git initialization via the server. `Workspace.PickDirectoryAsync` only selects a
-folder. A successful `--plugin-dir` check does not exercise installed permissions.
+filesystem operations and Git. `network` is required by the host for `Http.FetchAsync`
+(`check_service_capability` maps it to `Capability::Network`) and is used only by the manual
+update check. `server-write` permits session creation and moves, project renames and Git
+initialization via the server. `Workspace.PickDirectoryAsync` only selects a folder. A successful
+`--plugin-dir` check does not exercise installed permissions.
 
 ## Upgrading
 
@@ -28,6 +30,7 @@ folder. A successful `--plugin-dir` check does not exercise installed permission
 - Linux: the official dev AppImage (dev-610, host contract 1.19) loads the staged plugin in
   headless mode, including all four commands and the sidebar section. Older hosts may warn
   about the newer minor version. This is a loader check, not full support for 1.19.
-- Before release: on a 1.20 native install on Windows and Linux, approve the two capabilities,
+- Before release: on a 1.20 native install on Windows and Linux, approve the three capabilities,
   create a scratch session, check the group, convert it with a file and conversation history,
-  create a project, and verify settings after updating. See [installation](INSTALL.md).
+  create a project, run **Check for updates** from the settings page (online and offline), and
+  verify settings after updating. See [installation](INSTALL.md).

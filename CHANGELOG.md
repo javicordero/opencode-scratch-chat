@@ -2,6 +2,22 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/);
 
+## [2.1.0] - 2026-12-14
+
+### Added
+
+- A manual **Check for updates** row on the plugin settings page. One press compares the installed
+  version with the published `package.json`, reports whether it is the latest version, and offers a
+  link to the release when a newer one exists. Nothing is checked at startup and nothing is
+  installed automatically; an offline or failed check stays a neutral message.
+- The `network` capability in `plugin.toml`. The host gates `Http.FetchAsync` behind it and
+  installed plugins are default-deny.
+
+### Changed
+
+- Version 2.1.0 in `plugin.toml`, `package.json` and the README badges. The installed version is a
+  constant in `src/updates.js`; a test keeps it in step with the manifest and the package.
+
 ## [2.0.0] - 2026-12-14
 
 - Adopt the native Rune plugin for OpenCode Desktop, retaining its UI, actions and workspace layout.

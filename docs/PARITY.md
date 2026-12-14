@@ -13,7 +13,7 @@ depend on that host and cannot be carried to another one.
 ## 1. How to read this document
 
 - Every text in section 3 comes from `locales/en.json` and `locales/es.json`; the key is what the
-  code passes to `I18n.T`. Both files carry the same 81 keys in the same order.
+  code passes to `I18n.T`. Both files carry the same 89 keys in the same order.
 - Icons (section 4) are host icon names, passed as strings to `ui.icon` or to a host spec.
 - Shortcuts (section 5) are defaults; the user can rebind them in Settings › Shortcuts.
 - Section 7 states when each action is visible.
@@ -27,7 +27,7 @@ depend on that host and cannot be carried to another one.
 | Composer pill (`AddComposerPill`, id `convert-pill`, order 5) | The "Convert" capsule with `folder-add-left` | `src/ui.js` | The pill's session is the root itself or a folder strictly inside it, and is not busy |
 | ≡ menu (app menubar, items order 10-12) | New scratch session, New project, Convert to Project | `src/menubar.js` (app half) | On Windows and Linux only File…Help exists (`menu: "file"`) |
 | Command palette (4 commands, group "Scratch Chats", order 10-13) | New, project, convert, settings | `src/commands.js` | Convert is enabled only while its predicate holds |
-| Settings page (`scratch-chat-settings`) | Root path + Show/Change, Init Git switch, titlebar-actions switch (manual override, off by default), two keybind rows | `src/ui.js` (`AddSettingsPage`) | Always |
+| Settings page (`scratch-chat-settings`) | Root path + Show/Change, Init Git switch, titlebar-actions switch (manual override, off by default), two keybind rows, Check for updates | `src/ui.js` (`AddSettingsPage`) | Always; the version check runs only after its button is pressed |
 | Dialog `start-project` | Name and location fields, path preview, Create project | `src/ui.js` (`AddDialog`) | Opened by sidebar row 2, the ≡ item or the palette command |
 | Dialog `convert` | Source folder, name and location fields, path preview, Convert | `src/ui.js` (`AddDialog`) | Opened by the pill, the ≡ item or the palette command |
 
@@ -90,9 +90,24 @@ Same key in both languages; no text is built in code except numbers and paths.
 | `settings.shortcut.description` | Change it in Settings > Shortcuts. | Cámbialo en Ajustes › Atajos. | Settings page: description of both shortcut rows |
 | `settings.shortcut.unbound` | No shortcut bound | Sin atajo asignado | Settings page: shown in a shortcut row when the keybind cannot be read |
 | `settings.convertShortcut` | Convert to Project shortcut | Atajo de Convertir en proyecto | Settings page: convert row title and keybind label |
+| `settings.updates` | Check for updates | Buscar actualizaciones | Settings page: update row title and search entry |
+| `settings.updates.description` | Compares the installed version with the latest published release. | Compara la versión instalada con la última publicada. | Settings page: update row description before any check |
+| `settings.updates.check` | Check | Comprobar | Settings page: update row button |
+| `settings.updates.checking` | Checking… | Comprobando… | Settings page: update row description while the request is in flight |
+| `settings.updates.latest` | You have the latest version ({{version}}). | Ya tienes la última versión ({{version}}). | Settings page: update result when the published version is not newer |
+| `settings.updates.available` | Available {{version}} | Disponible {{version}} | Settings page: update result (and toast title) when a newer release exists |
+| `settings.updates.open` | View release | Ver la release | Settings page: release button; toast action |
 
 `settings.titlebarActions` is a manual override, off by default: hiding the items only in the
 sidebar layout is not possible with the supported API (see [LIMITATIONS](LIMITATIONS.md) §19).
+
+**Check for updates** is manual: nothing is requested at startup. One press sends a single `GET` to
+the repository's published `package.json` (5 s timeout); a newer three-part version shows
+`settings.updates.available` with a button and a toast action that open
+`https://github.com/javicordero/opencode-scratch-chat/releases/latest` in the browser. Equal or
+older published versions show `settings.updates.latest`; a pre-release is ignored. Offline, a
+non-2xx, an oversized body or an unparseable answer shows `errors.update.failed` in the normal
+description style (never red) and changes nothing else. No text promises an automatic install.
 
 ### 3.4 Start New Project dialog
 
@@ -136,6 +151,7 @@ sidebar layout is not possible with the supported API (see [LIMITATIONS](LIMITAT
 | `toast.adopted` | Moved into its own folder | Movido a su propia carpeta | Info toast after Convert moves a root conversation |
 | `toast.converted` | Converted to a project: {{name}} | Convertido en proyecto: {{name}} | Info toast after Convert copies a chat folder |
 | `toast.projectNoGit` | Project created without a Git repository | Proyecto creado sin repositorio Git | Info toast when a project is created but git init failed |
+| `settings.updates.available` | Available {{version}} | Disponible {{version}} | Default toast after a manual check finds a newer release; its action is `settings.updates.open` |
 
 ### 3.8 Errors
 
@@ -170,6 +186,7 @@ sidebar layout is not possible with the supported API (see [LIMITATIONS](LIMITAT
 | `errors.convert.sameFolder` | Choose a folder outside the scratch chat. | Elige una carpeta fuera del chat de pruebas. | Convert dialog: the source is not the root or a folder inside it, or the destination overlaps the root or the source (`convert.plan`) |
 | `errors.http.error` | The server refused the request. | El servidor rechazó la petición. | Dialog or toast: the server answered a non-2xx status (`sdk`) |
 | `errors.network.error` | The app could not reach its server. | La aplicación no pudo conectar con su servidor. | Dialog or toast: no response (`sdk`); also the fallback when a code has no copy |
+| `errors.update.failed` | Could not check for updates. | No se pudo comprobar. | Settings page: the manual update check failed (offline, non-2xx, oversized or unparseable body); shown neutrally, not as a red error |
 
 The dialogs turn a missing key into `errors.network.error` instead of printing the raw key.
 
@@ -261,6 +278,8 @@ The default root is the OS data folder plus `Scratch Chat`, joined with `paths.j
   or strictly inside it (`canConvert`).
 - **≡ Convert item**: enabled only while a window half has provided the contract and `canConvert()`
   is true.
+- **Update check**: only after the settings page's Check button is pressed; never at startup and
+  never on a timer. One request at a time.
 
 ## 8. Specific to the Rune host, not portable
 

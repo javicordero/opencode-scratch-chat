@@ -8,6 +8,7 @@ const ui = require("@opencode/ui");
 const actions = require("./actions");
 const paths = require("./paths");
 const convertModule = require("./convert");
+const updatesModule = require("./updates");
 const block = require("./section");
 const titlebar = require("./titlebar");
 
@@ -75,6 +76,7 @@ function createUi(ctx, deps) {
     const Sessions = ctx.GetService("Sessions");
     const Dialog = ctx.GetService("Dialog");
     const System = ctx.GetService("System");
+    const Http = ctx.GetService("Http");
     const Workspace = ctx.GetService("Workspace");
     const Commands = ctx.GetService("Commands");
     const Toast = ctx.GetService("Toast");
@@ -97,6 +99,9 @@ function createUi(ctx, deps) {
 
     const project = { check: idleCheck(), busy: false, seq: 0, timer: null };
     const converting = { sessionId: "", from: "", check: idleCheck(), busy: false, seq: 0, timer: null };
+    // One manual check at a time; the last answer stays on screen across renders and settings-page
+    // reopens. A plugin reload rebuilds this module and starts from idle.
+    const updates = { busy: false, result: null };
     // Set while the dialog fills its own fields: their Changed handlers must not validate half-typed state.
     let priming = false;
 
@@ -317,6 +322,85 @@ function createUi(ctx, deps) {
             return;
         }
         System.Reveal(root);
+    }
+
+    // ---- the update check --------------------------------------------------------------------
+
+    // On demand only: nothing here runs at startup, and the button is the only caller. The host
+    // gates `Http` behind the manifest's `network` capability; a failure (offline, a non-2xx, a
+    // body over the cap) stays neutral - no red, no throw - and the next press tries again.
+    function checkUpdates() {
+        if (updates.busy) {
+            return;
+        }
+        updates.busy = true;
+        updates.result = null;
+        refresh();
+        try {
+            task.spawn(async () => {
+                let res = null;
+                try {
+                    res = await updatesModule.checkLatest(Http);
+                } catch (e) {
+                    res = null;
+                }
+                updates.busy = false;
+                if (!res || res.ok === false) {
+                    updates.result = { kind: "failed" };
+                    refresh();
+                    return;
+                }
+                const value = res.value && typeof res.value === "object" ? res.value : {};
+                if (value.available === true) {
+                    const version = typeof value.version === "string" ? value.version : "";
+                    updates.result = { kind: "available", version: version };
+                    refresh();
+                    // The toast's action opens the release page; nothing is installed from here.
+                    try {
+                        Toast.Show({
+                            title: t("settings.updates.available", { version: version }),
+                            actions: [{ label: t("settings.updates.open"), openUrl: updatesModule.RELEASES_URL }],
+                        });
+                    } catch (e) {
+                        // The row still shows the result and its own release button.
+                    }
+                    return;
+                }
+                updates.result = { kind: "latest", version: updatesModule.LOCAL_VERSION };
+                refresh();
+            });
+        } catch (e) {
+            // A host that cannot schedule the task leaves the row usable and says the check failed.
+            updates.busy = false;
+            updates.result = { kind: "failed" };
+            refresh();
+        }
+    }
+
+    // The line under the row title: the explanation until a check answers, then its outcome.
+    function updateDescription() {
+        const result = updates.result;
+        if (updates.busy) {
+            return t("settings.updates.checking");
+        }
+        if (!result || typeof result !== "object") {
+            return t("settings.updates.description");
+        }
+        if (result.kind === "latest") {
+            return t("settings.updates.latest", { version: result.version || updatesModule.LOCAL_VERSION });
+        }
+        if (result.kind === "available") {
+            return t("settings.updates.available", { version: result.version });
+        }
+        return errorText("update.failed");
+    }
+
+    function openRelease() {
+        try {
+            System.OpenExternal(updatesModule.RELEASES_URL);
+        } catch (e) {
+            // A host that cannot open a browser leaves the row as it is.
+        }
     }
 
     // ---- live validation ---------------------------------------------------------------------
@@ -728,6 +812,41 @@ function createUi(ctx, deps) {
                       })
                     : ui.text(t("settings.shortcut.unbound"), FIELD_HELP)
             ),
+            ui.settingsRow(
+                {
+                    key: "scratch-chat-settings-updates",
+                    id: "settings-updates",
+                    title: t("settings.updates"),
+                    description: updateDescription(),
+                    // Announce the outcome when it lands; the row keeps the neutral description
+                    // style even on failure, so a failed check never paints red.
+                    role: updates.result ? "alert" : "none",
+                },
+                ui.row({ key: "scratch-chat-settings-updates-actions", gap: 8, align: "center" }, [
+                    ui.button({
+                        key: "scratch-chat-settings-updates-check",
+                        text: t("settings.updates.check"),
+                        variant: "outline",
+                        size: "small",
+                        disabled: updates.busy,
+                        loading: updates.busy,
+                        onPress: () => {
+                            checkUpdates();
+                        },
+                    }),
+                    updates.result && updates.result.kind === "available"
+                        ? ui.button({
+                              key: "scratch-chat-settings-updates-release",
+                              text: t("settings.updates.open"),
+                              variant: "neutral",
+                              size: "small",
+                              onPress: () => {
+                                  openRelease();
+                              },
+                          })
+                        : null,
+                ])
+            ),
         ];
 
         return ui.settingsList({ key: "scratch-chat-settings-list", title: t("settings.title") }, rows);
@@ -1127,6 +1246,11 @@ function createUi(ctx, deps) {
                 id: "settings-convert-shortcut",
                 title: t("settings.convertShortcut"),
                 keywords: "keybind keyboard shortcut hotkey convert project",
+            },
+            {
+                id: "settings-updates",
+                title: t("settings.updates"),
+                keywords: "update upgrade version release check latest",
             },
         ],
         render: (view) => view.Memo("scratch-chat-settings-page", look(view), () => settingsPage()),

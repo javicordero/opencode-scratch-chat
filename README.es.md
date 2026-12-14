@@ -7,7 +7,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="Licencia: MIT" src="https://img.shields.io/badge/license-MIT-242424?style=flat-square&labelColor=161616"></a>
   <a href="docs/INSTALL.md"><img alt="Plataformas: Windows y Linux" src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux-242424?style=flat-square&labelColor=161616"></a>
-  <a href="plugin.toml"><img alt="Versión 2.0.0" src="https://img.shields.io/badge/version-2.0.0-242424?style=flat-square&labelColor=161616"></a>
+  <a href="plugin.toml"><img alt="Versión 2.1.0" src="https://img.shields.io/badge/version-2.1.0-242424?style=flat-square&labelColor=161616"></a>
   <a href="plugin.toml"><img alt="Contrato de plugins 1.20" src="https://img.shields.io/badge/contract-1.20-242424?style=flat-square&labelColor=161616"></a>
   <a href="https://x.com/javicordero_dev"><img alt="X: @javicordero_dev" src="https://img.shields.io/badge/X-@javicordero__dev-000000?style=flat-square&logo=x&logoColor=white"></a>
 </p>
@@ -38,6 +38,7 @@ Sin cambiar de herramienta. Sin copiar prompts. Sin perder el contexto.
 - **Convertir en proyecto** — Convierte un chat scratch en un proyecto independiente, conservando sus archivos y el historial de la conversación.
 - **Nuevo proyecto** — Crea un proyecto, elige su ubicación, inicializa Git y empieza a trabajar sin salir de OpenCode.
 - **Chats scratch** — Mantén tus conversaciones scratch organizadas dentro de un grupo de proyectos compartido.
+- **Buscar actualizaciones** — Comprueba desde los ajustes del plugin si existe una versión más reciente, con un enlace a ella.
 
 ## Instalación
 
@@ -74,7 +75,7 @@ bash scripts/install.sh
 
 Los comandos usan el perfil `dev`. Para `stable` o `beta`, añade `--channel stable` en Linux o `-Channel stable` en Windows, sustituyendo `stable` por tu canal. Cada perfil guarda sus propios ajustes.
 
-Reinicia OpenCode y selecciona **Enable**. Scratch Chat usa `process` para archivos y Git, y `server-write` para sesiones y proyectos.
+Reinicia OpenCode y selecciona **Enable**. Scratch Chat usa `process` para archivos y Git, `network` solo para comprobar actualizaciones y `server-write` para sesiones y proyectos.
 
 Consulta la [guía de instalación](docs/INSTALL.md) para actualizaciones, desinstalación y solución de problemas.
 

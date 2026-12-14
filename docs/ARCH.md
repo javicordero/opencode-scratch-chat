@@ -35,6 +35,7 @@ background polling, no own database.
 | Relevant `App.Platform` values: `"windows" | "linux" | "web"` (`types/opencode.d.ts:10141`). | `init.js` reads it once and passes it to `paths.configurePlatform` and `createFs(Process, {platform})`; on both supported platforms nothing guesses the OS, and `web` keeps the defaults (no desktop process). |
 | `App.PluginDataDir()` = `<data>/plugin-data/<id>`; no home/AppData accessor exists. | Read the per-OS data folder once through `Process` and cache it: `%LOCALAPPDATA%` on Windows and `${XDG_DATA_HOME:-~/.local/share}` on Linux (§4.3). |
 | Sessions in subfolders of a root with `.git` share `projectID` and differ in `subpath`. | The sidebar section can group by `projectID` / by path prefix. |
+| `Http.FetchAsync` is default-deny for installed plugins without `network`: `check_service_capability` maps `Http`/`WebSocket` to `Capability::Network`, and `capabilities::allows` grants only what the manifest declares outside built-in/dev tiers (`packages/desktop/apps/desktop/src/plugin_host/services/mod.rs`, `packages/desktop/crates/opencode-plugin-runtime/src/capabilities.rs`). | The manifest declares `network`; the only HTTP call is the on-demand update check (§4.13), never at startup. |
 
 ## 3. Data layout
 
@@ -70,6 +71,7 @@ src/section.js     placement of the sidebar rows (unit-tested)
 src/titlebar.js    visibility of the titlebar items (pure, unit-tested)
 src/fs.js          filesystem through Process.RunAsync
 src/sdk.js         HTTP API wrappers through Server.RequestAsync
+src/updates.js     on-demand update check through Http
 src/state.js       settings + bookkeeping in Store.Value
 src/workspaces.js  scratch chat lifecycle
 src/projects.js    Start New Project
@@ -95,7 +97,7 @@ name.exists | target.exists | path.empty | path.notAbsolute | path.missing | pat
 path.exists | path.notWritable | path.illegal |
 root.unavailable | git.missing | git.failed | session.notFound | session.busy |
 session.duplicate | copy.failed | copy.partial | move.failed | move.directoryMissing |
-delete.locked | delete.failed | convert.sameFolder | http.error | network.error |
+delete.locked | delete.failed | convert.sameFolder | http.error | network.error | update.failed |
 
 ### 4.2 `src/paths.js` — pure
 
@@ -343,7 +345,13 @@ Surfaces:
   busy (`actions.canConvert`); `run` opens the convert dialog for that session and directory.
 - Settings page `settings` (`AddSettingsPage`): root path + Reveal + Change, the `initGit` switch,
   the `showTitlebarActions` switch (off by default), the new-chat and convert shortcuts read-only
-  rows.
+  rows, and `Check for updates`: one `ui.button` (`outline`, `small`) plus a `neutral` `View
+  release` button only while a newer release exists. Its description carries the outcome
+  (`settings.updates.latest`, `settings.updates.available`, `errors.update.failed`) with
+  `role: "alert"` once an answer has landed; the failed line is the neutral description style, not
+  `ERROR_LINE`, so an offline check paints nothing red. A double press is one request (`updates.busy`
+  is set before `task.spawn`), and the found release also arrives as a toast whose action opens
+  `/releases/latest` through `Toast.Show`; nothing is installed from here.
 - Dialogs `start-project` and `convert`: `ui.dialogHeader`, labeled `ui.field` (with
   `ctx.CreateEditor`), folder row with a `PickDirectoryAsync` button, the final
   path previewed in `text-weak`, a primary button and a cancel button. Errors render as
@@ -396,7 +404,25 @@ the row's content, and `layout: true` glides that bounds change like the native 
 nothing is mounted, so the label keeps the full row; the chip's width appears only during the hover
 (LIMITATIONS §20).
 
-### 4.13 `src/actions.js` — pure
+### 4.13 `src/updates.js` — pure + `Http`
+
+```js
+LOCAL_VERSION = "2.1.0"
+PACKAGE_URL, RELEASES_URL, MAX_BODY_BYTES = 4096, TIMEOUT_SECONDS = 5
+parseVersion(text) / compareVersions(a, b) / isNewer(remote, local) / utf8Length(text)
+checkLatest(Http): Promise<Result<{version, available}>>
+```
+
+The installed version is a constant because the contract cannot read `plugin.toml`;
+`test/updates.test.js` crosses it with `plugin.toml` and `package.json` so the three stay in step.
+`checkLatest` is one `GET` of the published `package.json` (raw.githubusercontent.com) with
+`timeout: 5` and `responseType: "text"`. It answers `{ok:false, code:"update.failed"}` on a missing
+response, a non-2xx, a thrown request (offline/timeout), an empty body, a body over 4096 **bytes**,
+JSON that does not parse, or a version that is not three numeric parts. Comparison uses only
+`major.minor.patch`, and a remote pre-release never counts as newer. Nothing runs at load: the
+settings page's Check button is the only caller, so startup makes no network request.
+
+### 4.14 `src/actions.js` — pure
 
 ```js
 canConvert(session, root): boolean         // the root itself or a strict descendant; false when busy, without a directory or without a root
@@ -411,7 +437,7 @@ item: no setting gates it (`showActions` is gone) and the root conversation coun
 
 `command.*`, `sidebar.*`, `titlebar.*`, `home.*`, `dialog.project.*`, `dialog.convert.*`,
 `settings.*`, `common.*`, `toast.*`, `session.*`, `pill.*`, `errors.<code>`. Every error code in §4.1
-needs an `errors.<code>` entry in both locales; the two files hold 81 keys each and keep the same
+needs an `errors.<code>` entry in both locales; the two files hold 89 keys each and keep the same
 keys in the same order (`test/i18n.test.js`).
 
 ## 6. Invariants
@@ -430,7 +456,9 @@ keys in the same order (`test/i18n.test.js`).
 7. **Fail soft.** A missing git, a locked folder or a 400 never throws into the host; it becomes a
    `Result` the UI shows.
 8. **Never move a busy session.** `move` queues a busy session until the next step boundary and the running step keeps its old `cwd`; `convert` therefore refuses `session.busy`. A stored `cd` also survives a move — say so in the conversion confirmation instead of pretending the switch is total.
-9. **Contract floor.** Version 1.20; the manifest requests `process` and `server-write`.
+9. **Contract floor.** Version 1.20; the manifest requests `process`, `network` and
+   `server-write`. `network` is what the host's `check_service_capability` requires for `Http`
+   (installed plugins are default-deny); the update check is on demand only.
 
 10. **Reactive `show`, no layout knowledge.** A titlebar item's `show` runs again after
     `Contribution.Refresh` and after any signal the plugin fires, and it reads the settings on every
@@ -451,7 +479,7 @@ keys in the same order (`test/i18n.test.js`).
 | `src/paths.js`, `src/fs.js`, `src/state.js`, `src/workspaces.js` | worker core |
 | `src/sdk.js` | worker core |
 | `src/projects.js`, `src/convert.js` | worker flows |
-| `src/commands.js`, `src/ui.js`, `locales/*` | worker ui |
+| `src/commands.js`, `src/ui.js`, `src/updates.js`, `locales/*` | worker ui |
 | `test/*`, `docs/*`, `README.md`, `README.es.md`, `scripts/*` | worker docs |
 
 Install surfaces: `scripts/install.ps1` (Windows) and `scripts/install.sh` (Linux, same payload and destination guards) copy the runtime files to `<Data>/plugins/<id>`; `scripts/pack.ps1` builds the zip and ships both. `install.sh` needs LF endings, so a `.gitattributes` (none exists yet) must pin `*.sh eol=lf` when it is added.

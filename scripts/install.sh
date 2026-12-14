@@ -480,7 +480,7 @@ say ""
 cat <<'EOF'
 Next: OpenCode Desktop asks once before it loads an installed plugin.
   - The card reads: Enable plugin "Scratch Chat"?
-  - Review process (local programs) and server-write (sessions and projects).
+  - Review process (local programs), network (update check) and server-write (sessions and projects).
   - Choose Enable. 'Not now' skips it for this launch; it asks again next launch, and you can
     enable it later in Settings > Extensions > Plugins.
   - Consent is keyed to the SHA-256 of the plugin's files: a different version, or any edit,

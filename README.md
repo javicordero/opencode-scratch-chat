@@ -7,7 +7,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-242424?style=flat-square&labelColor=161616"></a>
   <a href="docs/INSTALL.md"><img alt="Platforms: Windows and Linux" src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux-242424?style=flat-square&labelColor=161616"></a>
-  <a href="plugin.toml"><img alt="Version 2.0.0" src="https://img.shields.io/badge/version-2.0.0-242424?style=flat-square&labelColor=161616"></a>
+  <a href="plugin.toml"><img alt="Version 2.1.0" src="https://img.shields.io/badge/version-2.1.0-242424?style=flat-square&labelColor=161616"></a>
   <a href="plugin.toml"><img alt="Plugin contract 1.20" src="https://img.shields.io/badge/contract-1.20-242424?style=flat-square&labelColor=161616"></a>
   <a href="https://x.com/javicordero_dev"><img alt="X: @javicordero_dev" src="https://img.shields.io/badge/X-@javicordero__dev-000000?style=flat-square&logo=x&logoColor=white"></a>
 </p>
@@ -38,6 +38,7 @@ No switching tools. No copying prompts. No losing context.
 - **Convert to Project** — Turn a scratch chat into an independent project, keeping its files and conversation history.
 - **New Project** — Create a project, choose its location, initialize Git and start working without leaving OpenCode.
 - **Scratch Chats** — Keep your scratch conversations organized within a shared project group.
+- **Check for updates** — See from the plugin settings whether a newer release exists, with a link to it.
 
 ## Installation
 
@@ -74,7 +75,7 @@ bash scripts/install.sh
 
 Commands default to the `dev` profile. For `stable` or `beta`, append `--channel stable` on Linux or `-Channel stable` on Windows, replacing `stable` with your channel. Each profile has its own settings.
 
-Restart OpenCode and select **Enable**. Scratch Chat uses `process` for files and Git and `server-write` for sessions and projects.
+Restart OpenCode and select **Enable**. Scratch Chat uses `process` for files and Git, `network` only for the manual update check, and `server-write` for sessions and projects.
 
 See the [installation guide](docs/INSTALL.md) for updates, uninstallation and troubleshooting.
 

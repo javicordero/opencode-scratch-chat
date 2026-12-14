@@ -77,7 +77,15 @@
   "errors.convert.sameFolder": "Elige una carpeta fuera del chat de pruebas.",
   "errors.http.error": "El servidor rechazó la petición.",
   "errors.network.error": "La aplicación no pudo conectar con su servidor.",
+  "errors.update.failed": "No se pudo comprobar.",
   "session.convert": "Convertir en proyecto…",
   "pill.convert": "Convertir",
-  "settings.convertShortcut": "Atajo de Convertir en proyecto"
+  "settings.convertShortcut": "Atajo de Convertir en proyecto",
+  "settings.updates": "Buscar actualizaciones",
+  "settings.updates.description": "Compara la versión instalada con la última publicada.",
+  "settings.updates.check": "Comprobar",
+  "settings.updates.checking": "Comprobando…",
+  "settings.updates.latest": "Ya tienes la última versión ({{version}}).",
+  "settings.updates.available": "Disponible {{version}}",
+  "settings.updates.open": "Ver la release"
 }

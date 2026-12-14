@@ -134,7 +134,8 @@ and stay.
 ## 4. The trust prompt
 
 OpenCode asks **Enable plugin "Scratch Chat"?** on first load. The contract 1.20 prompt lists
-`process` for local filesystem and Git operations and `server-write` for sessions and projects.
+`process` for local filesystem and Git operations, `network` for the manual update check and
+`server-write` for sessions and projects.
 
 - **Enable** saves the answer and runs the plugin. Consent is kept per plugin id and per file
   content: the app stores a SHA-256 of the plugin's files with the approval. A different
@@ -163,14 +164,14 @@ the plugin run, it does not confine the agent to a folder.
 
 ## 6. Verify it loaded
 
-1. **Settings > Extensions > Plugins**: "Scratch Chat 2.0.0" is listed, enabled, with no error.
+1. **Settings > Extensions > Plugins**: "Scratch Chat 2.1.0" is listed, enabled, with no error.
 2. **Command palette**, group **Scratch Chats**: *New scratch chat*, *Start New Project*,
    *Convert to Project* and *Scratch Chat Settings*.
 3. **Sidebar**: *New scratch session* and *New project* below the native actions.
 4. **After the first conversation**: the scratch root's project reads **Scratch Chats** (the
    sidebar only looks grouped when it is grouped by project - a host setting).
 5. **Settings page** (*Scratch Chat Settings*): the root folder with Show/Change, the two
-   switches and the two shortcut rows.
+   switches, the two shortcut rows and **Check for updates**.
 
 On Windows, `scripts\validate.ps1` checks 1-3 automatically (section 9).
 
