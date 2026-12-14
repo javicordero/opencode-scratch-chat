@@ -2,12 +2,15 @@
 
 How a version reaches `main` and the GitHub release the plugin checks and installs. The update
 check reads `package.json` from `main`; the row downloads the fixed zip and its `SHA256SUMS`
-from the newest non-prerelease release. Version, tag, manifest and assets come from one commit.
+from the newest non-prerelease release. Version, tag and manifest come from one commit; the
+archives are built from that clean tree, since `dist/` is ignored by git.
 
 ## Before tagging
 
-1. Set the same version in `plugin.toml`, `package.json` and `src/updates.js`
-   (`LOCAL_VERSION`). `test/updates.test.js` fails while they differ.
+1. Set the same version in `plugin.toml`, `package.json`, `src/updates.js`
+   (`LOCAL_VERSION`) and `package-lock.json` (its root `version` and
+   `packages[""].version`). `test/updates.test.js` fails while the first three differ;
+   `npm ci` does not compare these versions, so it cannot detect an outdated lock.
 2. Add the `[<version>]` entry to `CHANGELOG.md`.
 3. Run `npm ci && npm run check`, plus the headless validation in
    [COMPATIBILITY.md](COMPATIBILITY.md) when the host contract changed.
@@ -47,6 +50,9 @@ rename or omit the fixed asset or the checksums file.
 2. Create the GitHub release for that tag and upload **all three** files with their exact names:
    `scratch-chat-<version>.zip`, `scratch-chat.zip` and `SHA256SUMS`.
 3. Leave the release as the latest (not a pre-release) so `releases/latest` resolves to it.
+
+Upload the three files by exact path. Never pass a glob over `dist/`: it can hold archives from
+earlier versions and would upload the wrong asset.
 
 The order matters while upgrading: `package.json` on `main` makes the plugin say a version is
 available, and the latest release provides the zip, checksums and notes. Publish the release in the
