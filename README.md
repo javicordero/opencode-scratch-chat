@@ -2,7 +2,7 @@
 
 <p align="center"><strong>Start with a conversation, end with a project.</strong></p>
 
-<p align="center">A native plugin for OpenCode Desktop that lets you explore ideas without creating a project first.</p>
+<p A native plugin for OpenCode Dev (Rune-based desktop). that lets you explore ideas without creating a project first.</p>
 
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-242424?style=flat-square&labelColor=161616"></a>
