@@ -28,9 +28,9 @@ De esta necesidad nace Scratch Chat. Inicia una conversación sin necesidad de t
 
 Sin cambiar de herramienta. Sin copiar prompts. Sin perder el contexto.
 
-![Demostración de Scratch Chat](docs/media/scratch-chat-demo.gif)
+[![Un chat scratch sobre un temporizador se convierte en proyecto y conserva la conversación y los archivos](docs/media/demo-es.webp)](https://raw.githubusercontent.com/javicordero/opencode-scratch-chat/main/docs/media/demo-es.mp4)
 
-<p align="center"><sub><a href="docs/media/scratch-chat-demo.mp4">Ver la demostración de 15 segundos con sonido (MP4)</a></sub></p>
+<p align="center"><sub><a href="https://raw.githubusercontent.com/javicordero/opencode-scratch-chat/main/docs/media/demo-es.mp4">Ver el vídeo con sonido</a> · 0:18 · MP4 · Recreación animada de la interfaz</sub></p>
 
 ## Características
 

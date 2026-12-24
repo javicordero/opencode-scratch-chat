@@ -2,7 +2,7 @@
 
 <p align="center"><strong>Start with a conversation, end with a project.</strong></p>
 
-<p A native plugin for OpenCode Dev (Rune-based desktop). that lets you explore ideas without creating a project first.</p>
+<p align="center">A native plugin for OpenCode Dev (Rune-based desktop) that lets you explore ideas without creating a project first.</p>
 
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-242424?style=flat-square&labelColor=161616"></a>
@@ -28,9 +28,9 @@ That's why I built Scratch Chat. Start a conversation without a project, explore
 
 No switching tools. No copying prompts. No losing context.
 
-![Scratch Chat demo](docs/media/scratch-chat-demo.gif)
+[![A scratch chat about a focus timer is converted into a project, keeping its conversation and files](docs/media/demo.webp)](https://raw.githubusercontent.com/javicordero/opencode-scratch-chat/main/docs/media/demo.mp4)
 
-<p align="center"><sub><a href="docs/media/scratch-chat-demo.mp4">Watch the 15-second demo with sound (MP4)</a></sub></p>
+<p align="center"><sub><a href="https://raw.githubusercontent.com/javicordero/opencode-scratch-chat/main/docs/media/demo.mp4">Watch the video with sound</a> · 0:18 · MP4 · Animated recreation of the interface</sub></p>
 
 ## Features
 
